@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -21,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 
 namespace LunarWall
 {
@@ -77,8 +78,19 @@ namespace LunarWall
         {
             FirstRun = !File.Exists(FilePath);
             foreach (var p in new[] { FilePath, FilePath + ".bak" })
-                try { if (File.Exists(p)) { var c = Parse(File.ReadAllText(p)); if (c != null) { Config = c; return; } } }
+                try { if (File.Exists(p)) { var c = Parse(File.ReadAllText(p)); if (c != null) { Config = c; CleanMedia(); return; } } }
                 catch (Exception e) { Log.Write(e); }
+        }
+        /// <summary>Media may only come from a drive on this PC: never the internet, never a network share.</summary>
+        public static bool IsLocal(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && u.IsFile && !u.IsUnc && u.LocalPath.Length > 2 && u.LocalPath[1] == ':'; }
+        public static void CleanMedia()
+        {
+            var list = Child(Config, "scenes").Values.OfType<Dictionary<string, object>>().Concat(Saves().Select(s => Child(s, "scene"))).ToList();
+            foreach (var s in list)
+            {
+                foreach (var k in new[] { "video", "image" }) if (s.ContainsKey(k) && !IsLocal(Get(s, k, ""))) s[k] = "";
+                if (s.ContainsKey("char")) { var c = Child(s, "char"); if (c.ContainsKey("path") && !IsLocal(Get(c, "path", ""))) c["path"] = ""; }
+            }
         }
         public static void Save()
         {
@@ -110,6 +122,34 @@ namespace LunarWall
             var all = Child(Config, "scenes"); var list = new List<Dictionary<string, object>> { Child(all, "all") };
             if (!Flag("sameAll", true)) list.AddRange(all.Where(p => p.Key != "all").Select(p => p.Value).OfType<Dictionary<string, object>>());
             return list;
+        }
+        static Dictionary<string, object> Copy(object o) { return Parse(Json(o)); }
+        public static List<Dictionary<string, object>> Saves()
+        {
+            object o; if (!Config.TryGetValue("saves", out o) || !(o is IList)) return new List<Dictionary<string, object>>();
+            return ((IList)o).OfType<Dictionary<string, object>>().ToList();
+        }
+        /// <summary>Adds what is showing to the saved list, so choosing something else never loses it.</summary>
+        public static void Keep(Dictionary<string, object> scene, string name)
+        {
+            var id = "s" + Guid.NewGuid().ToString("N").Substring(0, 12); scene["save"] = id; var list = Saves().Cast<object>().ToList();
+            list.Add(new Dictionary<string, object> { { "id", id }, { "name", name.Length > 40 ? name.Substring(0, 40) : name }, { "scene", Copy(scene) }, { "thumb", "" } }); Config["saves"] = list;
+        }
+        /// <summary>Copies changes made from the tray back into the saved wallpaper they belong to.</summary>
+        public static void Sync(Dictionary<string, object> scene)
+        {
+            var id = Get(scene, "save", ""); if (id == "") return; var s = Saves().FirstOrDefault(x => Get(x, "id", "") == id); if (s != null) s["scene"] = Copy(scene);
+        }
+        /// <summary>Puts a saved wallpaper into a screen's scene, unless its file is gone.</summary>
+        public static bool Use(Dictionary<string, object> scene, string id)
+        {
+            var s = Saves().FirstOrDefault(x => Get(x, "id", "") == id); if (s == null || !Usable(s)) return false;
+            var n = Copy(s["scene"]); scene.Clear(); foreach (var p in n) scene[p.Key] = p.Value; scene["save"] = id; return true;
+        }
+        public static bool Usable(Dictionary<string, object> save)
+        {
+            var s = Child(save, "scene"); var type = Get(s, "type", "scene"); if (type == "scene") return true;
+            try { return File.Exists(new Uri(Get(s, type, "")).LocalPath); } catch { return false; }
         }
         public static Dictionary<string, object> SceneFor(string key)
         {
@@ -152,18 +192,36 @@ namespace LunarWall
         public static Task<CoreWebView2Environment> Env()
         {
             if (env == null || env.IsFaulted)
-                env = CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Dir, "web"), new CoreWebView2EnvironmentOptions(
+            {
+                var options = new CoreWebView2EnvironmentOptions(
                     // Occlusion checks think a wallpaper is "hidden" and stop videos, so they are off: we do our own pausing.
-                    "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --force_low_power_gpu --allow-file-access-from-files"));
+                    "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --force_low_power_gpu --allow-file-access-from-files " +
+                    // Security: no internet address can be looked up, so the wallpaper can't go online.
+                    "--host-resolver-rules=\"MAP * ~NOTFOUND\" --disable-background-networking --disable-component-update --disable-sync --no-pings");
+                options.IsCustomCrashReportingEnabled = true;   // means "don't send crash reports to Microsoft"
+                env = CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Dir, "web"), options);
+            }
             return env;
         }
         public static string Url(string file, string hash) { return new Uri(Path.Combine(Folder, file)).AbsoluteUri + hash; }
+        /// <summary>Only our own two pages count as ours.</summary>
+        public static bool Ours(string uri)
+        {
+            Uri u; if (!Uri.TryCreate(uri, UriKind.Absolute, out u) || !u.IsFile || u.IsUnc != new Uri(Folder).IsUnc) return false;
+            return new[] { "wallpaper.html", "settings.html" }.Any(p => string.Equals(u.LocalPath, Path.Combine(Folder, p), StringComparison.OrdinalIgnoreCase));
+        }
         public static void Lock(CoreWebView2 w)
         {
+            w.Settings.AreHostObjectsAllowed = false; w.Settings.AreDefaultScriptDialogsEnabled = false; w.Settings.IsGeneralAutofillEnabled = false; w.Settings.IsPasswordAutosaveEnabled = false;
+            w.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { e.State = CoreWebView2PermissionState.Deny; };
+            w.DownloadStarting += delegate(object s, CoreWebView2DownloadStartingEventArgs e) { e.Cancel = true; };
+            foreach (var f in new[] { "http://*", "https://*" }) w.AddWebResourceRequestedFilter(f, CoreWebView2WebResourceContext.All);
+            w.WebResourceRequested += delegate(object s, CoreWebView2WebResourceRequestedEventArgs e) { e.Response = w.Environment.CreateWebResourceResponse(null, 403, "Blocked", ""); };
+            w.FrameNavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Ours(e.Uri)) e.Cancel = true; };
             w.Settings.AreDefaultContextMenusEnabled = false; w.Settings.AreDevToolsEnabled = false; w.Settings.IsZoomControlEnabled = false;
             w.Settings.IsStatusBarEnabled = false; w.Settings.AreBrowserAcceleratorKeysEnabled = false; w.Settings.IsReputationCheckingRequired = false;
             w.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; };
-            w.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
+            w.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Ours(e.Uri)) e.Cancel = true; };
         }
     }
 
@@ -192,6 +250,11 @@ namespace LunarWall
                     return true;
                 }, IntPtr.Zero);
             return Host != IntPtr.Zero;
+        }
+        /// <summary>Is the mouse over the desktop itself, not over a window?</summary>
+        public static bool Under(Point p)
+        {
+            var h = Native.GetAncestor(Native.WindowFromPoint(new Native.POINT { X = p.X, Y = p.Y }), 2); return h != IntPtr.Zero && (h == Progman || h == Native.GetAncestor(Icons, 2) || h == Host);
         }
         public static bool Alive { get { return Host != IntPtr.Zero && Native.IsWindow(Host) && Native.IsWindow(Icons); } }
         public static void Attach(IntPtr w, Rectangle screen)
@@ -225,7 +288,7 @@ namespace LunarWall
         {
             Key = KeyOf(s); Area = s.Bounds; Text = "Lunar Wall"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.Manual; Bounds = Area; BackColor = Color.FromArgb(10, 15, 28);
-            web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; Controls.Add(web);
+            web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; web.AllowExternalDrop = false; Controls.Add(web);
         }
         public static string KeyOf(Screen s) { return s.DeviceName.Replace(@"\\.\", ""); }
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -238,14 +301,15 @@ namespace LunarWall
                 CreateHandle(); Desktop.Attach(Handle, Area); Show(); Desktop.Place(Handle, Area);
                 await web.EnsureCoreWebView2Async(await Web.Env()); if (IsDisposed) return;
                 Web.Lock(web.CoreWebView2);
-                web.CoreWebView2.WebMessageReceived += delegate { loaded = true; Send(); running = null; };
+                web.CoreWebView2.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs e) { if (!Web.Ours(e.Source)) return; loaded = true; Send(); running = null; };
                 web.CoreWebView2.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e) { Log.Write("Web process: " + e.ProcessFailedKind); if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Failed = true; };
                 web.CoreWebView2.Navigate(Web.Url("wallpaper.html", "#key=" + Uri.EscapeDataString(Key))); ready = true;
             }
             catch (Exception e) { Log.Write(e); Failed = true; if (e is WebView2RuntimeNotFoundException) App.MissingRuntime(); }
         }
         public void Post(object m) { try { if (ready && loaded && !asleep) web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); } catch (Exception e) { Log.Write(e); } }
-        public void Send() { Post(new { t = "config", config = Store.Config, key = Key }); }
+        public void Send() { Send(false); }
+        public void Send(bool fade) { Post(new { t = "config", config = new { global = Store.Global, scenes = Store.Child(Store.Config, "scenes") }, key = Key, fade = fade, stream = App.HideWidgets }); }
 
         /// <summary>Called once a second. Stops drawing at once; after 3 more seconds behind a window it sleeps fully.</summary>
         public async void Update(bool run, bool hidden)
@@ -260,15 +324,18 @@ namespace LunarWall
             }
             catch (Exception e) { Log.Write(e.Message); }
         }
-        public void Mouse(Point p)
+        /// <summary>True when moving the mouse over this screen's empty desktop should wipe the glass.</summary>
+        public bool Wipes { get { if (!Running) return false; var s = Store.SceneFor(Key); if (!s.ContainsKey("glass")) return false; var g = Store.Child(s, "glass"); return Store.Get(g, "on", false) && Store.Get(g, "wipe", true); } }
+        public void Mouse(Point p, bool desktop)
         {
             if (running != true || p == lastMouse) return; lastMouse = p;
-            if (Store.Get(Store.SceneFor(Key), "parallax", 35) == 0) return;
+            bool d = desktop && Area.Contains(p) && Wipes; if (!d && Store.Get(Store.SceneFor(Key), "parallax", 35) == 0) return;
             Func<double, double> c = v => Math.Max(-1, Math.Min(1, v));
-            Post(new { t = "mouse", x = Math.Round(c((p.X - Area.X) * 2.0 / Area.Width - 1), 3), y = Math.Round(c((p.Y - Area.Y) * 2.0 / Area.Height - 1), 3) });
+            Post(new { t = "mouse", x = Math.Round(c((p.X - Area.X) * 2.0 / Area.Width - 1), 3), y = Math.Round(c((p.Y - Area.Y) * 2.0 / Area.Height - 1), 3), d = d });
         }
         public bool Running { get { return running == true; } }
         public bool WantsStats { get { return Running && Store.Get(Store.Child(Store.SceneFor(Key), "stats"), "on", false); } }
+        public bool WantsSound { get { if (!Running || App.HideWidgets) return false; var s = Store.SceneFor(Key); return s.ContainsKey("viz") && Store.Get(Store.Child(s, "viz"), "on", false); } }
         public bool Lost { get { return IsDisposed || !IsHandleCreated || !Native.IsWindow(Handle); } }
         protected override void Dispose(bool d) { try { if (d) web.Dispose(); } catch { } base.Dispose(d); }
     }
@@ -281,7 +348,7 @@ namespace LunarWall
             app = a; Text = "Lunar Wall"; Icon = a.AppIcon; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(17, 24, 39);
             var wa = Screen.PrimaryScreen.WorkingArea; float k; using (var g = CreateGraphics()) k = g.DpiX / 96f;
             Size = new Size(Math.Min((int)(1280 * k), wa.Width - 40), Math.Min((int)(820 * k), wa.Height - 40)); MinimumSize = new Size(Math.Min((int)(860 * k), wa.Width - 40), Math.Min((int)(560 * k), wa.Height - 40));
-            web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; Controls.Add(web); Load += async delegate { await Open(); };
+            web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; web.AllowExternalDrop = false; Controls.Add(web); Load += async delegate { await Open(); };
         }
         async Task Open()
         {
@@ -296,16 +363,19 @@ namespace LunarWall
         {
             if (!ready || IsDisposed) return;
             var mons = Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new { key = Wall.KeyOf(s), w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary }).ToArray();
-            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On });
+            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2) });
         }
+        public void Audio(object m) { try { if (ready && !IsDisposed && Visible && WindowState != FormWindowState.Minimized) Send(m); } catch (Exception e) { Log.Write(e.Message); } }
         void Send(object m) { web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); }
         void Got(object s, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            var m = Store.Parse(e.TryGetWebMessageAsString());
+            if (!Web.Ours(e.Source)) return; var m = Store.Parse(e.TryGetWebMessageAsString());
             switch (Store.Get(m, "t", ""))
             {
                 case "ready": ready = true; Init(); break;
-                case "save": var c = m["config"] as Dictionary<string, object>; if (c != null) { Store.Config = c; Store.Save(); app.Push(); } break;
+                case "save": var c = m["config"] as Dictionary<string, object>; if (c != null) { Store.Config = c; Store.CleanMedia(); Store.Save(); app.Push(); } break;
+                case "open": App.OpenLink(Store.Get(m, "what", "")); break;
+                case "next": app.Next(); break;
                 case "startup": Startup.On = Store.Get(m, "on", false); break;
                 case "pick":   // open the file window after this event finishes, or the web view would lock up
                     var kind = Store.Get(m, "kind", "image");
@@ -318,8 +388,8 @@ namespace LunarWall
     class App : ApplicationContext
     {
         readonly NotifyIcon tray = new NotifyIcon(); readonly List<Wall> walls = new List<Wall>(); readonly Hotkey hotkey; readonly Control ui = new Control();
-        readonly System.Windows.Forms.Timer second = new System.Windows.Forms.Timer { Interval = 1000 }, mouse = new System.Windows.Forms.Timer { Interval = 50 };
-        readonly RegisteredWaitHandle waiter; SettingsWindow settings; public readonly Icon AppIcon; bool frozen, locked, asleep, rebuild = true; int rebuildIn, tries, ticks; ulong idle, total; static bool warned;
+        readonly System.Windows.Forms.Timer second = new System.Windows.Forms.Timer { Interval = 1000 }, mouse = new System.Windows.Forms.Timer { Interval = 33 };
+        readonly RegisteredWaitHandle waiter; SettingsWindow settings; public readonly Icon AppIcon; bool frozen, locked, asleep, rebuild = true; int rebuildIn, tries, ticks, turn; Point lastPoint; DateTime changed = DateTime.Now; string slot = ""; readonly Random dice = new Random(); object fonts; ulong idle, total; static bool warned; public static bool HideWidgets; bool streaming, byObs, obsWas; Sound sound; int waitingBars;
 
         public App(EventWaitHandle open, bool startup)
         {
@@ -327,9 +397,9 @@ namespace LunarWall
             tray.Icon = AppIcon; tray.Text = "Lunar Wall"; tray.Visible = true; tray.ContextMenuStrip = new ContextMenuStrip(); tray.ContextMenuStrip.Opening += delegate(object s, System.ComponentModel.CancelEventArgs e) { BuildMenu(); e.Cancel = false; }; BuildMenu();
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             waiter = ThreadPool.RegisterWaitForSingleObject(open, delegate { try { ui.BeginInvoke(new Action(OpenSettings)); } catch { } }, null, -1, false);
-            hotkey = new Hotkey(delegate { Freeze(!frozen); }, delegate { Rebuild(1); });
+            hotkey = new Hotkey(delegate { Freeze(!frozen); }, delegate { byObs = false; Stream(!streaming); }, delegate { Rebuild(1); });
             SystemEvents.DisplaySettingsChanged += OnDisplay; SystemEvents.SessionSwitch += OnSession; SystemEvents.PowerModeChanged += OnPower;
-            second.Tick += delegate { Tick(); }; second.Start(); mouse.Tick += delegate { var p = Cursor.Position; foreach (var w in walls) w.Mouse(p); }; mouse.Start();
+            second.Tick += delegate { Tick(); }; second.Start(); mouse.Tick += delegate { var p = Cursor.Position; if (p == lastPoint) return; lastPoint = p; bool desk = walls.Any(w => w.Wipes) && Desktop.Under(p); foreach (var w in walls) w.Mouse(p, desk); }; mouse.Start();
             try { Startup.Repair(); } catch (Exception e) { Log.Write(e); }
             Tick();
             if (Store.FirstRun)
@@ -354,13 +424,17 @@ namespace LunarWall
             if (!rebuild && (!Desktop.Alive || walls.Any(w => w.Failed || w.Lost))) { Rebuild(Math.Min(60, 1 + tries * 3)); tries++; }
             if (rebuild) { if (rebuildIn-- > 0) return; Build(); return; }
             if (ticks % 120 == 0) tries = 0;
-            var bat = SystemInformation.PowerStatus; bool stop = frozen || Store.Flag("pauseBattery", false) && bat.PowerLineStatus == PowerLineStatus.Offline;
+            var bat = SystemInformation.PowerStatus; bool stop = frozen || streaming && StreamFlag("freeze", true) || Store.Flag("pauseBattery", false) && bat.PowerLineStatus == PowerLineStatus.Offline;
             var cover = Coverage.Check(walls.Select(w => w.Area).ToArray()); bool game = Store.Flag("pauseGame", true) && cover.Game;
             for (int i = 0; i < walls.Count; i++)
             {
                 bool hidden = locked || asleep || Store.Flag("pauseCovered", true) && cover.Covered[i];
                 walls[i].Update(!(stop || hidden || game), hidden);
             }
+            if (ticks % 5 == 0) WatchObs();
+            bool hear = walls.Any(w => w.WantsSound) || settings != null && Store.Scenes().Any(s => s.ContainsKey("viz") && Store.Get(Store.Child(s, "viz"), "on", false));
+            if (hear && sound == null) sound = new Sound(Bars); if (sound != null) sound.Wanted = hear;
+            if (!frozen && !streaming && !locked && !asleep && settings == null) Cycle();
             if (ticks % 2 == 0 && walls.Any(w => w.WantsStats)) SendStats(bat);
         }
         void Build()
@@ -370,9 +444,86 @@ namespace LunarWall
             rebuild = false; foreach (var s in Screen.AllScreens) { var w = new Wall(s); walls.Add(w); w.Start(); }
             if (settings != null) settings.Init();
         }
-        public void Push() { foreach (var w in walls) w.Send(); }
+        /// <summary>Called on the sound thread. If the screen is still busy with the last bars, skip these.</summary>
+        void Bars(int[] bars)
+        {
+            if (Interlocked.Exchange(ref waitingBars, 1) == 1) return;
+            try { ui.BeginInvoke(new Action(delegate { waitingBars = 0; var m = new { t = "audio", b = bars }; foreach (var w in walls) if (w.WantsSound) w.Post(m); if (settings != null) settings.Audio(m); })); } catch { waitingBars = 0; }
+        }
+
+        // ---- stream mode ----
+        static bool StreamFlag(string k, bool fallback) { return Store.Global.ContainsKey("stream") ? Store.Get(Store.Child(Store.Global, "stream"), k, fallback) : fallback; }
+        void Stream(bool on)
+        {
+            streaming = on; HideWidgets = on && StreamFlag("hide", true); Label(); Push(); Tick();
+        }
+        void WatchObs()
+        {
+            if (!StreamFlag("obs", false)) { obsWas = false; return; }
+            var found = Process.GetProcessesByName("obs64"); bool now = found.Length > 0; foreach (var p in found) p.Dispose();
+            if (now && !obsWas && !streaming) { byObs = true; Stream(true); } else if (!now && obsWas && byObs) { byObs = false; Stream(false); } obsWas = now;
+        }
+        void Label() { tray.Text = streaming ? "Lunar Wall (stream mode)" : frozen ? "Lunar Wall (frozen)" : "Lunar Wall"; }
+
+        /// <summary>The About page can open these and nothing else.</summary>
+        public static void OpenLink(string what)
+        {
+            var home = AppDomain.CurrentDomain.BaseDirectory;
+            try
+            {
+                switch (what)
+                {
+                    case "youtube": Process.Start("https://www.youtube.com/@NEKORINA91"); break;
+                    case "source": Process.Start("https://github.com/NEKORINA91/LunarWall"); break;
+                    case "issues": Process.Start("https://github.com/NEKORINA91/LunarWall/issues"); break;
+                    case "privacy": Note(Path.Combine(home, "PRIVACY.md")); break;
+                    case "security": Note(Path.Combine(home, "SECURITY.md")); break;
+                    case "license": Note(Path.Combine(home, "LICENSE")); break;
+                    case "folder": Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + Store.Dir + "\""); break;
+                }
+            }
+            catch (Exception e) { Log.Write(e); }
+        }
+        static void Note(string file) { Process.Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + file + "\""); }
+
+        public object Fonts()
+        {
+            if (fonts == null) try { using (var f = new InstalledFontCollection()) fonts = f.Families.Select(x => x.Name).Where(n => n != "" && !n.Contains("\"")).ToArray(); } catch (Exception e) { Log.Write(e); fonts = new string[0]; }
+            return fonts;
+        }
+
+        // ---- changing wallpaper by itself ----
+        void Cycle()
+        {
+            if (!Store.Global.ContainsKey("cycle")) return; var c = Store.Child(Store.Global, "cycle"); if (!Store.Get(c, "on", false)) { slot = ""; changed = DateTime.Now; return; }
+            if (Store.Get(c, "mode", "every") == "every") { slot = ""; if (DateTime.Now < changed) changed = DateTime.Now; if ((DateTime.Now - changed).TotalMinutes >= Math.Max(1, Store.Get(c, "every", 30))) Next(); return; }
+            object o; if (!c.TryGetValue("times", out o) || !(o is IList)) return;
+            var times = ((IList)o).OfType<Dictionary<string, object>>().Select(t => new { At = Store.Get(t, "at", ""), Id = Store.Get(t, "id", "") }).Where(t => t.At.Length == 5).OrderBy(t => t.At, StringComparer.Ordinal).ToList(); if (times.Count == 0) return;
+            var now = DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture); var due = times.LastOrDefault(t => string.CompareOrdinal(t.At, now) <= 0) ?? times[times.Count - 1];   // before the first time, yesterday's last one still counts
+            var id = due.At + due.Id; if (id == slot) return; slot = id; foreach (var s in Store.Scenes()) Apply(s, due.Id); Switched();
+        }
+        bool Apply(Dictionary<string, object> s, string id)
+        {
+            if (!id.StartsWith("scene:")) return Store.Use(s, id);
+            var p = Scenes.FirstOrDefault(x => x[0] == id.Substring(6)); if (p == null) return false; s["save"] = ""; s["type"] = "scene"; s["scene"] = p[0]; s["weather"] = Weather(p[2]); return true;
+        }
+        static string Current(Dictionary<string, object> s) { var id = Store.Get(s, "save", ""); return id != "" ? id : "scene:" + Store.Get(s, "scene", "lunar"); }
+        public void Next()
+        {
+            changed = DateTime.Now; var c = Store.Child(Store.Global, "cycle"); var what = Store.Get(c, "what", "saves"); var ids = new List<string>();
+            if (what != "saves") ids.AddRange(Scenes.Select(x => "scene:" + x[0])); if (what != "scenes") ids.AddRange(Store.Saves().Where(Store.Usable).Select(x => Store.Get(x, "id", "")));
+            if (ids.Count == 0) return; bool random = Store.Get(c, "order", "order") == "shuffle"; var list = Store.Scenes(); if (list.Count == 1 && ids.Count == 1 && Current(list[0]) == ids[0]) return;
+            foreach (var s in list)
+            {
+                int at = ids.IndexOf(Current(s)); if (at < 0) at = turn++ % ids.Count - 1;
+                Apply(s, ids[random && ids.Count > 1 ? (Math.Max(at, 0) + (at < 0 ? 0 : 1) + dice.Next(ids.Count - 1)) % ids.Count : (at + 1) % ids.Count]);
+            }
+            Switched();
+        }
+        void Switched() { Store.Save(); foreach (var w in walls) w.Send(true); if (settings != null) settings.Init(); }
+        public void Push() { HideWidgets = streaming && StreamFlag("hide", true); foreach (var w in walls) w.Send(); }
         void Changed() { Store.Save(); Push(); if (settings != null) settings.Init(); }
-        void Freeze(bool on) { frozen = on; tray.Text = on ? "Lunar Wall (frozen)" : "Lunar Wall"; Tick(); }
+        void Freeze(bool on) { frozen = on; Label(); Tick(); }
         void OpenSettings()
         {
             if (settings == null) { settings = new SettingsWindow(this); settings.FormClosed += delegate { settings = null; }; settings.Show(); }
@@ -391,22 +542,28 @@ namespace LunarWall
         static readonly string[][] Kinds = { new[] { "sun", "Sunny" }, new[] { "mist", "Mist" }, new[] { "fog", "Fog" }, new[] { "rain", "Rain" }, new[] { "storm", "Lightning" }, new[] { "snow", "Snow" }, new[] { "petals", "Sakura petals" } };
         static Dictionary<string, object> Weather(string spec) { var d = Kinds.ToDictionary(k => k[0], k => (object)0); foreach (var p in spec.Split(',')) if (p != "") d[p.Split(':')[0]] = int.Parse(p.Split(':')[1]); return d; }
         static ToolStripMenuItem Item(string text, bool on, Action act) { var i = new ToolStripMenuItem(text) { Checked = on }; i.Click += delegate { try { act(); } catch (Exception e) { Log.Write(e); } }; return i; }
-        void Each(Action<Dictionary<string, object>> f) { foreach (var s in Store.Scenes()) f(s); Changed(); }
+        void Each(Action<Dictionary<string, object>> f) { foreach (var s in Store.Scenes()) { f(s); Store.Sync(s); } Changed(); }
+        static string NameOf(string url) { try { return Path.GetFileNameWithoutExtension(new Uri(url).LocalPath); } catch { return "My wallpaper"; } }
+        void EachNew(Action<Dictionary<string, object>> f, string name) { string id = null; foreach (var s in Store.Scenes()) { f(s); if (id == null) { Store.Keep(s, name); id = Store.Get(s, "save", ""); } else s["save"] = id; } Changed(); }
         void BuildMenu()
         {
             var m = tray.ContextMenuStrip.Items; while (m.Count > 0) m[0].Dispose();
             var now = Store.Scenes()[0]; string type = Store.Get(now, "type", "scene"), id = Store.Get(now, "scene", "lunar");
             var w = now.ContainsKey("weather") ? Store.Child(now, "weather") : Weather("mist:25");
-            m.Add(Item("Freeze (Ctrl+Alt+F9)", frozen, delegate { Freeze(!frozen); })); m.Add(new ToolStripSeparator());
+            m.Add(Item("Stream mode (Ctrl+Alt+F10)", streaming, delegate { byObs = false; Stream(!streaming); })); m.Add(Item("Freeze (Ctrl+Alt+F9)", frozen, delegate { Freeze(!frozen); })); m.Add(new ToolStripSeparator());
             var bg = new ToolStripMenuItem("Wallpaper"); m.Add(bg);
-            foreach (var s in Scenes) { var q = s; bg.DropDownItems.Add(Item(q[1], type == "scene" && id == q[0], delegate { Each(d => { d["type"] = "scene"; d["scene"] = q[0]; d["weather"] = Weather(q[2]); }); })); }
+            foreach (var s in Scenes) { var q = s; bg.DropDownItems.Add(Item(q[1], type == "scene" && id == q[0] && Store.Get(now, "save", "") == "", delegate { Each(d => { d["save"] = ""; d["type"] = "scene"; d["scene"] = q[0]; d["weather"] = Weather(q[2]); }); })); }
             bg.DropDownItems.Add(new ToolStripSeparator());
-            foreach (var k in new[] { "video", "image" }) { var q = k; bg.DropDownItems.Add(Item(q == "video" ? "Choose a video..." : "Choose a photo or GIF...", type == q, delegate { var u = PickFile(null, q); if (u != null) Each(d => { if (Store.Get(d, "type", "scene") == "scene") d["weather"] = Weather(""); d["type"] = q; d[q] = u; d["zoom"] = 100; if (q == "video") d["trimStart"] = d["trimEnd"] = 0; }); })); }
+            foreach (var k in new[] { "video", "image" }) { var q = k; bg.DropDownItems.Add(Item(q == "video" ? "Choose a video..." : "Choose a photo or GIF...", type == q, delegate { var u = PickFile(null, q); if (u != null) EachNew(d => { if (Store.Get(d, "type", "scene") != "scene" && Store.Get(d, "save", "") == "") Store.Keep(d, NameOf(Store.Get(d, Store.Get(d, "type", "video"), ""))); if (Store.Get(d, "type", "scene") == "scene") d["weather"] = Weather(""); d["type"] = q; d[q] = u; d["zoom"] = 100; foreach (var r in new[] { "trimStart", "trimEnd", "fit", "posX", "posY", "speed", "bright", "contrast", "sat", "hue", "blur", "dim" }) d.Remove(r); }, NameOf(u)); })); }
+            var sv = new ToolStripMenuItem("Saved wallpapers"); m.Add(sv); var saved = Store.Saves(); sv.Enabled = saved.Count > 0;
+            foreach (var x in saved) { var q = Store.Get(x, "id", ""); var it = Item(Store.Get(x, "name", "Wallpaper").Replace("&", "&&"), Store.Get(now, "save", "") == q, delegate { foreach (var d in Store.Scenes()) Store.Use(d, q); Changed(); }); it.Enabled = Store.Usable(x); sv.DropDownItems.Add(it); }
+            m.Add(Item("Next wallpaper", false, Next)); bool cy = Store.Global.ContainsKey("cycle") && Store.Get(Store.Child(Store.Global, "cycle"), "on", false); m.Add(Item("Change by itself", cy, delegate { Store.Child(Store.Global, "cycle")["on"] = !cy; changed = DateTime.Now; Changed(); }));
             if (type != "scene") { bool en = Store.Get(Store.Child(now, "enh"), "on", false); m.Add(Item("Enhance quality", en, delegate { Each(d => Store.Child(d, "enh")["on"] = !en); })); }
             var we = new ToolStripMenuItem("Weather"); m.Add(we); we.DropDownItems.Add(Item("Clear", w.Values.All(v => Convert.ToDouble(v) == 0), delegate { Each(d => d["weather"] = Weather("")); })); we.DropDownItems.Add(new ToolStripSeparator());
             foreach (var k in Kinds) { var q = k[0]; bool on = Store.Get(w, q, 0.0) > 0; we.DropDownItems.Add(Item(k[1], on, delegate { Each(d => { if (!d.ContainsKey("weather")) d["weather"] = Weather("mist:25"); var x = Store.Child(d, "weather"); x[q] = on ? 0 : 55; if (q == "storm" && !on && Store.Get(x, "rain", 0.0) == 0) x["rain"] = 55; }); })); }
+            bool gl = now.ContainsKey("glass") && Store.Get(Store.Child(now, "glass"), "on", false); m.Add(Item("Foggy window", gl, delegate { Each(d => Store.Child(d, "glass")["on"] = !gl); }));
             var wi = new ToolStripMenuItem("Widgets"); m.Add(wi);
-            foreach (var k in new[] { new[] { "clock", "Clock" }, new[] { "calendar", "Calendar" }, new[] { "stats", "PC monitor" } }) { var q = k[0]; bool on = now.ContainsKey(q) ? Store.Get(Store.Child(now, q), "on", q != "stats") : q != "stats"; wi.DropDownItems.Add(Item(k[1], on, delegate { Each(d => Store.Child(d, q)["on"] = !on); })); }
+            foreach (var k in new[] { new[] { "clock", "Clock" }, new[] { "calendar", "Calendar" }, new[] { "stats", "PC monitor" }, new[] { "viz", "Music visualizer" } }) { var q = k[0]; bool on = now.ContainsKey(q) ? Store.Get(Store.Child(now, q), "on", q == "clock" || q == "calendar") : q == "clock" || q == "calendar"; wi.DropDownItems.Add(Item(k[1], on, delegate { Each(d => Store.Child(d, q)["on"] = !on); })); }
             var fps = new ToolStripMenuItem("Frame rate"); m.Add(fps); int cur = Store.Get(Store.Global, "fps", 30);
             foreach (var f in new[] { 15, 24, 30, 60 }) { var q = f; fps.DropDownItems.Add(Item(q + " fps", cur == q, delegate { Store.Global["fps"] = q; Changed(); })); }
             m.Add(new ToolStripSeparator()); m.Add(Item("Settings...", false, OpenSettings)); bool st = Startup.On; m.Add(Item("Start with Windows", st, delegate { Startup.On = !st; if (settings != null) settings.Init(); }));
@@ -415,7 +572,10 @@ namespace LunarWall
         public static string PickFile(IWin32Window owner, string kind)
         {
             using (var d = new OpenFileDialog { Title = kind == "video" ? "Choose a video" : "Choose a picture", Filter = kind == "video" ? "Videos|*.mp4;*.webm;*.m4v;*.mov|All files|*.*" : kind == "char" ? "See-through pictures|*.png;*.webp;*.gif|All files|*.*" : "Pictures|*.jpg;*.jpeg;*.png;*.webp;*.gif;*.avif;*.bmp|All files|*.*" })
-                return d.ShowDialog(owner) == DialogResult.OK ? new Uri(d.FileName).AbsoluteUri : null;
+                            {
+                if (d.ShowDialog(owner) != DialogResult.OK) return null; var u = new Uri(d.FileName).AbsoluteUri; if (Store.IsLocal(u)) return u;
+                MessageBox.Show("Lunar Wall only opens files stored on this PC, for safety. Copy the file to one of your drives first.", "Lunar Wall"); return null;
+            }
         }
         public static void MissingRuntime()
         {
@@ -433,7 +593,7 @@ namespace LunarWall
         }
         protected override void ExitThreadCore()
         {
-            second.Stop(); mouse.Stop(); tray.Visible = false; waiter.Unregister(null); hotkey.Dispose();
+            second.Stop(); mouse.Stop(); tray.Visible = false; waiter.Unregister(null); if (sound != null) sound.Dispose(); hotkey.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplay; SystemEvents.SessionSwitch -= OnSession; SystemEvents.PowerModeChanged -= OnPower;
             if (settings != null) settings.Close(); foreach (var w in walls) try { w.Dispose(); } catch { }
             Native.SystemParametersInfo(20, 0, null, 1);   // ask Windows to redraw your normal wallpaper
@@ -444,10 +604,10 @@ namespace LunarWall
     /// <summary>Ctrl+Alt+F9, plus the "taskbar was recreated" message that means Explorer restarted.</summary>
     class Hotkey : NativeWindow, IDisposable
     {
-        readonly Action press, explorer; readonly int taskbar = Native.RegisterWindowMessage("TaskbarCreated");
-        public Hotkey(Action p, Action e) { press = p; explorer = e; CreateHandle(new CreateParams { ExStyle = 0x80 }); if (!Native.RegisterHotKey(Handle, 1, 0x4003, (int)Keys.F9)) Log.Write("Ctrl+Alt+F9 is used by another app"); }
-        protected override void WndProc(ref Message m) { if (m.Msg == 0x312) press(); else if (m.Msg == taskbar) explorer(); base.WndProc(ref m); }
-        public void Dispose() { Native.UnregisterHotKey(Handle, 1); DestroyHandle(); }
+        readonly Action press, stream, explorer; readonly int taskbar = Native.RegisterWindowMessage("TaskbarCreated");
+        public Hotkey(Action p, Action s, Action e) { press = p; stream = s; explorer = e; CreateHandle(new CreateParams { ExStyle = 0x80 }); if (!Native.RegisterHotKey(Handle, 1, 0x4003, (int)Keys.F9)) Log.Write("Ctrl+Alt+F9 is used by another app"); if (!Native.RegisterHotKey(Handle, 2, 0x4003, (int)Keys.F10)) Log.Write("Ctrl+Alt+F10 is used by another app"); }
+        protected override void WndProc(ref Message m) { if (m.Msg == 0x312) { if (m.WParam.ToInt32() == 2) stream(); else press(); } else if (m.Msg == taskbar) explorer(); base.WndProc(ref m); }
+        public void Dispose() { Native.UnregisterHotKey(Handle, 1); Native.UnregisterHotKey(Handle, 2); DestroyHandle(); }
     }
 
     /// <summary>Works out which screens are covered by a maximized window or a full-screen game.</summary>
@@ -493,6 +653,8 @@ namespace LunarWall
         [DllImport("user32")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte a, uint f);
         [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
         [DllImport("user32")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
+        [DllImport("user32")] public static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
         [DllImport("user32")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
