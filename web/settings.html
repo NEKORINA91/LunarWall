@@ -49,6 +49,11 @@ input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-rad
 .tip h2{font:400 21px Mincho,serif;display:block;margin-bottom:6px}.tip p{margin-bottom:10px}.tip .foot{display:flex;align-items:center;gap:8px;margin-top:14px}.tip .count{flex:1;color:var(--mute);font-size:13px;text-align:center}
 .tip .go{background:#5c92cf;border-color:#5c92cf;color:#fff;padding:8px 16px}.quiet{background:none;border:0;color:var(--mute);padding:8px 2px;cursor:pointer}.quiet:hover{color:var(--ink)}
 .moon{width:58px;height:58px;border-radius:50%;margin-bottom:12px;box-shadow:inset 15px -4px 0 0 #bedafa}
+#aboutBox{position:relative}
+.hey{position:absolute;right:0;top:calc(100% + 12px);z-index:20;width:272px;background:#1d2942;border:1px solid #3a4a6b;border-radius:14px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.45);animation:hey .35s ease-out}
+.hey:before{content:"";position:absolute;right:26px;top:-7px;width:12px;height:12px;background:inherit;border:solid #3a4a6b;border-width:1px 0 0 1px;transform:rotate(45deg)}
+.hey b{display:block;margin-bottom:3px}.hey p{color:#c4d0e6;font-size:13.5px;margin-bottom:10px}.hey div{display:flex;align-items:center;gap:14px}.hey .btn{background:#5c92cf;border-color:#5c92cf;color:#fff}
+@keyframes hey{from{opacity:0;transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.hey{animation:none}}
 details{margin-top:8px}summary{cursor:pointer;color:var(--ice);padding:6px 0}
 #stale{background:#4a2c22;border:1px solid var(--moon);border-radius:8px;padding:10px 14px}
 .about p{margin-bottom:12px;user-select:text}.about .links{display:grid;gap:8px;grid-template-columns:1fr 1fr}.about .yt{grid-column:1/-1;background:#5c92cf;border-color:#5c92cf;color:#fff;padding:10px}.about ul{padding-left:18px;margin-bottom:12px}.about li{margin-bottom:5px}.about .big{font:400 26px Mincho,serif;margin-bottom:2px}
@@ -64,7 +69,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--ice);padding:6px 0}
 @media(max-width:1000px){body{grid-template-columns:minmax(0,1fr) 340px}#shelf{grid-template-columns:repeat(5,1fr)!important}#saves{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<main><header><h1>Lunar Wall</h1><button class="btn" id="about">About</button><select id="mon" aria-label="Which screen to edit" hidden></select></header>
+<main><header><h1>Lunar Wall</h1><div id="aboutBox"><button class="btn" id="about">About</button></div><select id="mon" aria-label="Which screen to edit" hidden></select></header>
 <div id="stale" hidden><b>One more step to finish the update.</b> Right-click the moon icon near the clock, choose Exit, then open LunarWall.exe again.</div>
 <div id="view"><iframe src="wallpaper.html#preview" title="Live preview"></iframe></div>
 <p class="hint">Drag any widget or your character in the preview to move it.</p><p class="hint" id="credit" hidden></p><div id="shelf"></div><div id="kept"><h3>My saved wallpapers <button class="btn" id="keep">Save this look</button></h3><div id="saves"></div></div></main>
