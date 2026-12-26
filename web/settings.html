@@ -43,6 +43,7 @@ select,.btn{background:#222e48;border:1px solid var(--line);border-radius:8px;pa
 .r select{grid-column:2/4;width:100%}
 input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
 .col{grid-column:2/4;display:flex;gap:10px;align-items:center}
+#stale{background:#4a2c22;border:1px solid var(--moon);border-radius:8px;padding:10px 14px}
 .about p{margin-bottom:12px;user-select:text}.about .links{display:grid;gap:8px;grid-template-columns:1fr 1fr}.about .yt{grid-column:1/-1;background:#5c92cf;border-color:#5c92cf;color:#fff;padding:10px}.about ul{padding-left:18px;margin-bottom:12px}.about li{margin-bottom:5px}.about .big{font:400 26px Mincho,serif;margin-bottom:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.chips .btn[aria-pressed=true]{border-color:var(--moon)}
 .pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.pal{border:1px solid var(--line);border-radius:8px;padding:9px 4px 7px;cursor:pointer;font-size:12.5px;background:var(--p);color:var(--t)}.pal:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--a);margin:0 auto 4px}.pal:hover{border-color:var(--ice)}
@@ -55,6 +56,7 @@ input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-rad
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main><header><h1>Lunar Wall</h1><button class="btn" id="about">About</button><select id="mon" aria-label="Which screen to edit" hidden></select></header>
+<div id="stale" hidden><b>One more step to finish the update.</b> Right-click the moon icon near the clock, choose Exit, then open LunarWall.exe again.</div>
 <div id="view"><iframe src="wallpaper.html#preview" title="Live preview"></iframe></div>
 <p class="hint">Drag the clock, calendar or character in the preview to move it.</p><div id="shelf"></div><h3>My saved wallpapers <button class="btn" id="keep">Save this look</button></h3><div id="saves"></div></main>
 <aside><nav role="tablist"></nav><div id="body"></div></aside>

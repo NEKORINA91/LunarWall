@@ -12,7 +12,7 @@ A free, lightweight live wallpaper app for Windows 11, with moving scenes, weath
 - Enhance mode that cleans, upscales and sharpens your media without changing the file
 - Saved wallpapers that keep their own edits, weather and widgets
 - Automatic changes: every so often, or at set times of day
-- Music visualizer that moves with your PC's sound: ring, bars, mirror or wave
+- Music visualizer that moves with your PC's sound: ring, bars, mirror, wave or your own PNG
 - Stream mode that hides widgets and freezes the wallpaper, by shortcut or when OBS opens
 - Foggy window effect with drops, which you can wipe with the mouse
 - Clock, calendar and PC monitor widgets with color themes and 21 fonts, plus the fonts on your PC

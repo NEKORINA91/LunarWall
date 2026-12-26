@@ -54,8 +54,8 @@ namespace LunarWall
     /// <summary>Reads the sound going to your speakers or headphones. Never opens the microphone.</summary>
     class Sound : IDisposable
     {
-        readonly Action<int[]> onBars; readonly Thread thread; volatile bool wanted, over; readonly ManualResetEvent wake = new ManualResetEvent(false);
-        public Sound(Action<int[]> bars) { onBars = bars; thread = new Thread(Run) { IsBackground = true, Name = "Visualizer" }; thread.SetApartmentState(ApartmentState.MTA); thread.Start(); }
+        readonly Action<int[]> onBars; readonly Action<string> onState; readonly Thread thread; volatile bool wanted, over; readonly ManualResetEvent wake = new ManualResetEvent(false);
+        public Sound(Action<int[]> bars, Action<string> state) { onBars = bars; onState = state; thread = new Thread(Run) { IsBackground = true, Name = "Visualizer" }; thread.SetApartmentState(ApartmentState.MTA); thread.Start(); }
         public bool Wanted { set { if (wanted == value) return; wanted = value; if (value) wake.Set(); else wake.Reset(); } }
         void Run()
         {
@@ -64,7 +64,7 @@ namespace LunarWall
             {
                 wake.WaitOne(); if (over) return;
                 try { Listen(); fails = 0; }
-                catch (Exception e) { if (fails++ == 0) Log.Write("Visualizer: " + e.Message); }
+                catch (Exception e) { if (fails++ == 0) Log.Write("Visualizer: " + e); onState("error: " + e.Message); }
                 if (!over && wanted) Thread.Sleep(Math.Min(10000, 500 + fails * 1500));   // no speakers, or the device changed: try again
             }
         }
@@ -82,7 +82,7 @@ namespace LunarWall
                 if (tag == 0xFFFE) tag = Marshal.ReadInt32(format, 24);   // the real kind is in the extended part
                 if (!(tag == 3 && bits == 32) && !(tag == 1 && bits == 16)) throw new NotSupportedException("sound format " + tag + "/" + bits);
                 Check(client.Initialize(0, 0x00020000, 2000000, 0, format, IntPtr.Zero));   // shared, listen to the output
-                iid = typeof(IAudioCaptureClient).GUID; Check(client.GetService(ref iid, out o)); capture = (IAudioCaptureClient)o; Check(client.Start()); started = true;
+                iid = typeof(IAudioCaptureClient).GUID; Check(client.GetService(ref iid, out o)); capture = (IAudioCaptureClient)o; Check(client.Start()); started = true; onState("listening");
                 var spectrum = new Spectrum(); var data = new byte[0]; int quiet = 0, rounds = 0;
                 while (wanted && !over)
                 {

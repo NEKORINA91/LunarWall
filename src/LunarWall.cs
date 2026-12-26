@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 namespace LunarWall
 {
@@ -35,7 +35,15 @@ namespace LunarWall
             using (var mutex = new Mutex(true, "LunarWall.OneCopy", out first))
             using (var openSettings = new EventWaitHandle(false, EventResetMode.AutoReset, "LunarWall.OpenSettings"))
             {
-                if (!first) { openSettings.Set(); return; }   // already running: just open its settings
+                bool updated = false;
+                if (!first)
+                {
+                    updated = CloseOlderCopy();
+                    if (!updated) { openSettings.Set(); return; }   // already running: just open its settings
+                    try { if (!mutex.WaitOne(5000)) return; } catch (AbandonedMutexException) { }
+                    Thread.Sleep(1500);                             // give the old copy's web engine time to close
+                }
+                try { File.Delete(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LunarWall.old.exe")); } catch { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -45,6 +53,15 @@ namespace LunarWall
                 Application.Run(new App(openSettings, args.Contains("--startup")));
                 GC.KeepAlive(mutex);
             }
+        }
+
+        /// <summary>After an update the old program may still be running. If it started before this file was made, close it.</summary>
+        static bool CloseOlderCopy()
+        {
+            bool closed = false; var made = File.GetLastWriteTime(Application.ExecutablePath); int me = Process.GetCurrentProcess().Id, session = Process.GetCurrentProcess().SessionId;
+            foreach (var p in Process.GetProcessesByName("LunarWall"))
+                using (p) try { if (p.Id != me && p.SessionId == session && p.StartTime < made) { p.Kill(); p.WaitForExit(5000); closed = true; } } catch { }
+            return closed;
         }
     }
 
@@ -89,6 +106,7 @@ namespace LunarWall
             foreach (var s in list)
             {
                 foreach (var k in new[] { "video", "image" }) if (s.ContainsKey(k) && !IsLocal(Get(s, k, ""))) s[k] = "";
+                if (s.ContainsKey("viz")) { var z = Child(s, "viz"); if (z.ContainsKey("pic") && !IsLocal(Get(z, "pic", ""))) z["pic"] = ""; }
                 if (s.ContainsKey("char")) { var c = Child(s, "char"); if (c.ContainsKey("path") && !IsLocal(Get(c, "path", ""))) c["path"] = ""; }
             }
         }
@@ -363,7 +381,7 @@ namespace LunarWall
         {
             if (!ready || IsDisposed) return;
             var mons = Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new { key = Wall.KeyOf(s), w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary }).ToArray();
-            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2) });
+            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2), sound = app.SoundState });
         }
         public void Audio(object m) { try { if (ready && !IsDisposed && Visible && WindowState != FormWindowState.Minimized) Send(m); } catch (Exception e) { Log.Write(e.Message); } }
         void Send(object m) { web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); }
@@ -433,7 +451,7 @@ namespace LunarWall
             }
             if (ticks % 5 == 0) WatchObs();
             bool hear = walls.Any(w => w.WantsSound) || settings != null && Store.Scenes().Any(s => s.ContainsKey("viz") && Store.Get(Store.Child(s, "viz"), "on", false));
-            if (hear && sound == null) sound = new Sound(Bars); if (sound != null) sound.Wanted = hear;
+            if (hear && sound == null) sound = new Sound(Bars, SoundChanged); if (sound != null) sound.Wanted = hear;
             if (!frozen && !streaming && !locked && !asleep && settings == null) Cycle();
             if (ticks % 2 == 0 && walls.Any(w => w.WantsStats)) SendStats(bat);
         }
@@ -444,6 +462,8 @@ namespace LunarWall
             rebuild = false; foreach (var s in Screen.AllScreens) { var w = new Wall(s); walls.Add(w); w.Start(); }
             if (settings != null) settings.Init();
         }
+        public string SoundState = "";
+        void SoundChanged(string state) { try { ui.BeginInvoke(new Action(delegate { SoundState = state; if (settings != null) settings.Audio(new { t = "sound", state = state }); })); } catch { } }
         /// <summary>Called on the sound thread. If the screen is still busy with the last bars, skip these.</summary>
         void Bars(int[] bars)
         {
@@ -571,7 +591,7 @@ namespace LunarWall
         }
         public static string PickFile(IWin32Window owner, string kind)
         {
-            using (var d = new OpenFileDialog { Title = kind == "video" ? "Choose a video" : "Choose a picture", Filter = kind == "video" ? "Videos|*.mp4;*.webm;*.m4v;*.mov|All files|*.*" : kind == "char" ? "See-through pictures|*.png;*.webp;*.gif|All files|*.*" : "Pictures|*.jpg;*.jpeg;*.png;*.webp;*.gif;*.avif;*.bmp|All files|*.*" })
+            using (var d = new OpenFileDialog { Title = kind == "video" ? "Choose a video" : "Choose a picture", Filter = kind == "video" ? "Videos|*.mp4;*.webm;*.m4v;*.mov|All files|*.*" : kind == "char" || kind == "viz" ? "See-through pictures|*.png;*.webp;*.gif|All files|*.*" : "Pictures|*.jpg;*.jpeg;*.png;*.webp;*.gif;*.avif;*.bmp|All files|*.*" })
                             {
                 if (d.ShowDialog(owner) != DialogResult.OK) return null; var u = new Uri(d.FileName).AbsoluteUri; if (Store.IsLocal(u)) return u;
                 MessageBox.Show("Lunar Wall only opens files stored on this PC, for safety. Copy the file to one of your drives first.", "Lunar Wall"); return null;

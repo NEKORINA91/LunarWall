@@ -114,7 +114,7 @@ function stats(m){ $('#stats .panel').innerHTML = [['CPU', m.cpu], ['Memory', m.
 stats({ cpu:12, ram:48, bat:100 });
 
 /* ---------- parallax: glides to the mouse, then stops working completely ---------- */
-const viz = new Visualizer($('#viz'));
+const viz = new Visualizer($('#viz')); viz.ready = () => { music(0); next(); };
 const glass = new Glass($('#glass'));
 let mx = 0, my = 0, px = 0, py = 0;
 function parallax(){

@@ -1,6 +1,7 @@
 # Built app: rebuild.bat makes it again, so it doesn't belong in Git
 *.exe
 *.pdb
+build.log
 *.zip
 bin/
 obj/
