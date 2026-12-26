@@ -9,7 +9,9 @@ const weather = new Weather($('#fx'));
 function paintScene(){
   const show = S.type === 'scene'; layers.forEach(l => l.style.display = show ? '' : 'none'); if (!show) return;
   const k = Math.min(1.25, devicePixelRatio), w = Math.round(innerWidth * 1.06 * k), h = Math.round(innerHeight * 1.06 * k), id = S.scene + w + 'x' + h;
-  if (id === painted || !w || !h) return; painted = id; layers.forEach((l, i) => Paint(l, S.scene, i, w, h));
+  if (id === painted || !w || !h) return; painted = id; const photo = photoOf(S.scene);
+  layers.forEach((l, i) => { l.width = i ? 1 : w; l.height = i ? 1 : h; }); const i = new Image();
+  i.onload = () => { if (painted !== id) return; const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), g = layers[0].getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, (w - i.naturalWidth * k) / 2, (h - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k); baseId = ''; look(); }; i.src = photo + '.jpg';
 }
 let vids = [], cur = 0, vsrc = '', lastT = -1, stuck = 0;
 const say = t => { const m = $('#msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; };
@@ -91,7 +93,7 @@ function look(){
   if (preview && seen){ const t = document.createElement('canvas'); t.width = 240; t.height = 150; const q = t.getContext('2d'); baseId = ''; const b = S.type === 'scene' || photo || gif || vids[cur] ? behindOnly() : null; if (b){ q.drawImage(b, 0, 0, 240, 150); try { parent.postMessage({ t:'thumb', id:S.save, data:t.toDataURL('image/jpeg', .72) }, '*'); } catch {} } }
 }
 function behindOnly(){ const a = weather.active; weather.active = false; behind.fresh = true; const b = behind(); weather.active = a; behind.fresh = true; return b; }
-function brightAt(o){ if (!seen) return darkInk(S) ? 1 : 0; let s = 0, n = 0; const x = o.x / 100 * 24 | 0, y = o.y / 100 * 14 | 0; for (let j = y - 1; j <= y + 1; j++) for (let i = x - 2; i <= x + 2; i++) if (i >= 0 && i < 24 && j >= 0 && j < 14){ const k = (j * 24 + i) * 4; s += seen.d[k] * .299 + seen.d[k + 1] * .587 + seen.d[k + 2] * .114; n++; } return s / n / 255 * (1 - S.dim / 100) * S.bright / 100; }
+function brightAt(o){ if (!seen) return 0; let s = 0, n = 0; const x = o.x / 100 * 24 | 0, y = o.y / 100 * 14 | 0; for (let j = y - 1; j <= y + 1; j++) for (let i = x - 2; i <= x + 2; i++) if (i >= 0 && i < 24 && j >= 0 && j < 14){ const k = (j * 24 + i) * 4; s += seen.d[k] * .299 + seen.d[k + 1] * .587 + seen.d[k + 2] * .114; n++; } return s / n / 255 * (1 - S.dim / 100) * S.bright / 100; }
 const lum = c => { const m = /^#(..)(..)(..)/.exec(c); return m ? (parseInt(m[1], 16) * .299 + parseInt(m[2], 16) * .587 + parseInt(m[3], 16) * .114) / 255 : c.includes('%,2') || c.includes('%,3') ? .3 : .8; };
 function widgets(){ WIDGETS.forEach(k => place($('#' + k), S[k])); viz.also = S.np.on; viz.set(S.viz); $('#viz canvas').style.filter = S.viz.on && S.viz.glow ? `drop-shadow(0 0 ${S.viz.glow / 45}vh ${viz.a})` : ''; $('#pulse').style.display = S.viz.on && S.viz.pulse ? '' : 'none'; $('#pulse').style.background = `radial-gradient(circle at ${S.viz.x}% ${S.viz.y}%, color-mix(in srgb, ${viz.a} 55%, transparent), transparent 62%)`; Desk.refresh(); music(0); next(); clearInterval(widgets.id); const shift = WIDGETS.some(k => S[k].on && S[k].color === 'shift'); if (shift && running) widgets.id = setInterval(() => WIDGETS.forEach(k => { if (S[k].color === 'shift') place($('#' + k), S[k]); if (k === 'viz' && S.viz.color === 'shift') viz.set(S.viz); }), 1000); }
 function place(el, o){ el.hidden = !o.on; el.style.left = o.x + '%'; el.style.top = o.y + '%'; el.style.setProperty('--z', o.size / 100); const dk = brightAt(o) > .6, hue = o.color === 'shift' ? Date.now() / 1000 * 3 % 360 | 0 : seen ? seen.hue : 215;

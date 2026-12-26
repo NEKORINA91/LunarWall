@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.6.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
 
 namespace LunarWall
 {
@@ -104,8 +104,12 @@ namespace LunarWall
         public static void CleanMedia()
         {
             var list = Child(Config, "scenes").Values.OfType<Dictionary<string, object>>().Concat(Saves().Select(s => Child(s, "scene"))).ToList();
+            // Painted scenes from 0.6 are gone, so anything that used one gets a photo instead.
+            Func<string, string> known = id => id == "peaks" || id == "sunny" || id == "snow" ? "peaks" : "pier";
+            object times; if (Global.ContainsKey("cycle") && Child(Global, "cycle").TryGetValue("times", out times) && times is IList) foreach (var t in ((IList)times).OfType<Dictionary<string, object>>()) { var id = Get(t, "id", ""); if (id.StartsWith("scene:")) t["id"] = "scene:" + known(id.Substring(6)); }
             foreach (var s in list)
             {
+                if (s.ContainsKey("scene")) s["scene"] = known(Get(s, "scene", ""));
                 foreach (var k in new[] { "video", "image" }) if (s.ContainsKey(k) && !IsLocal(Get(s, k, ""))) s[k] = "";
                 if (s.ContainsKey("viz")) { var z = Child(s, "viz"); if (z.ContainsKey("pic") && !IsLocal(Get(z, "pic", ""))) z["pic"] = ""; }
                 if (s.ContainsKey("char")) { var c = Child(s, "char"); if (c.ContainsKey("path") && !IsLocal(Get(c, "path", ""))) c["path"] = ""; }
@@ -594,6 +598,11 @@ namespace LunarWall
                     case "youtube": Process.Start("https://www.youtube.com/@NEKORINA91"); break;
                     case "source": Process.Start("https://github.com/NEKORINA91/LunarWall"); break;
                     case "issues": Process.Start("https://github.com/NEKORINA91/LunarWall/issues"); break;
+                    case "by-pier": Process.Start("https://unsplash.com/@sydneylens"); break;
+                    case "photo-pier": Process.Start("https://unsplash.com/photos/ces8_Bo7bhQ"); break;
+                    case "by-peaks": Process.Start("https://unsplash.com/@vorosbenisop"); break;
+                    case "photo-peaks": Process.Start("https://unsplash.com/photos/yrwpJwDNSHE"); break;
+                    case "cc0": Process.Start("https://creativecommons.org/publicdomain/zero/1.0/"); break;
                     case "privacy": Note(Path.Combine(home, "PRIVACY.md")); break;
                     case "security": Note(Path.Combine(home, "SECURITY.md")); break;
                     case "license": Note(Path.Combine(home, "LICENSE")); break;
@@ -625,7 +634,7 @@ namespace LunarWall
             if (!id.StartsWith("scene:")) return Store.Use(s, id);
             var p = Scenes.FirstOrDefault(x => x[0] == id.Substring(6)); if (p == null) return false; s["save"] = ""; s["type"] = "scene"; s["scene"] = p[0]; s["weather"] = Weather(p[2]); return true;
         }
-        static string Current(Dictionary<string, object> s) { var id = Store.Get(s, "save", ""); return id != "" ? id : "scene:" + Store.Get(s, "scene", "lunar"); }
+        static string Current(Dictionary<string, object> s) { var id = Store.Get(s, "save", ""); return id != "" ? id : "scene:" + Store.Get(s, "scene", "pier"); }
         public void Next()
         {
             changed = DateTime.Now; var c = Store.Child(Store.Global, "cycle"); var what = Store.Get(c, "what", "saves"); var ids = new List<string>();
@@ -656,7 +665,7 @@ namespace LunarWall
         }
 
         // ---- tray menu ----
-        static readonly string[][] Scenes = { new[] { "lunar", "Lunar Eclipse", "mist:25" }, new[] { "snow", "Snowfield", "snow:55,mist:20" }, new[] { "sakura", "Sakura Hill", "petals:55,sun:20" }, new[] { "city", "Rainy City", "rain:60,fog:20" }, new[] { "forest", "Misty Forest", "fog:55,mist:35" }, new[] { "sunny", "Sunny Meadow", "sun:60" } };
+        static readonly string[][] Scenes = { new[] { "pier", "Sunset Pier", "mist:20" }, new[] { "peaks", "Snowy Peaks", "snow:30,mist:20" } };
         static readonly string[][] Kinds = { new[] { "sun", "Sunny" }, new[] { "mist", "Mist" }, new[] { "fog", "Fog" }, new[] { "rain", "Rain" }, new[] { "storm", "Lightning" }, new[] { "snow", "Snow" }, new[] { "petals", "Sakura petals" } };
         static Dictionary<string, object> Weather(string spec) { var d = Kinds.ToDictionary(k => k[0], k => (object)0); foreach (var p in spec.Split(',')) if (p != "") d[p.Split(':')[0]] = int.Parse(p.Split(':')[1]); return d; }
         static ToolStripMenuItem Item(string text, bool on, Action act) { var i = new ToolStripMenuItem(text) { Checked = on }; i.Click += delegate { try { act(); } catch (Exception e) { Log.Write(e); } }; return i; }
@@ -666,8 +675,8 @@ namespace LunarWall
         void BuildMenu()
         {
             var m = tray.ContextMenuStrip.Items; while (m.Count > 0) m[0].Dispose();
-            var now = Store.Scenes()[0]; string type = Store.Get(now, "type", "scene"), id = Store.Get(now, "scene", "lunar");
-            var w = now.ContainsKey("weather") ? Store.Child(now, "weather") : Weather("mist:25");
+            var now = Store.Scenes()[0]; string type = Store.Get(now, "type", "scene"), id = Store.Get(now, "scene", "pier");
+            var w = now.ContainsKey("weather") ? Store.Child(now, "weather") : Weather("mist:20");
             m.Add(Item("Stream mode (Ctrl+Alt+F10)", streaming, delegate { byObs = false; Stream(!streaming); })); m.Add(Item("Freeze (Ctrl+Alt+F9)", frozen, delegate { Freeze(!frozen); })); m.Add(new ToolStripSeparator());
             var bg = new ToolStripMenuItem("Wallpaper"); m.Add(bg);
             foreach (var s in Scenes) { var q = s; bg.DropDownItems.Add(Item(q[1], type == "scene" && id == q[0] && Store.Get(now, "save", "") == "", delegate { Each(d => { d["save"] = ""; d["type"] = "scene"; d["scene"] = q[0]; d["weather"] = Weather(q[2]); }); })); }
@@ -678,7 +687,7 @@ namespace LunarWall
             m.Add(Item("Next wallpaper", false, Next)); bool cy = Store.Global.ContainsKey("cycle") && Store.Get(Store.Child(Store.Global, "cycle"), "on", false); m.Add(Item("Change by itself", cy, delegate { Store.Child(Store.Global, "cycle")["on"] = !cy; changed = DateTime.Now; Changed(); }));
             if (type != "scene") { bool en = Store.Get(Store.Child(now, "enh"), "on", false); m.Add(Item("Enhance quality", en, delegate { Each(d => Store.Child(d, "enh")["on"] = !en); })); }
             var we = new ToolStripMenuItem("Weather"); m.Add(we); we.DropDownItems.Add(Item("Clear", w.Values.All(v => Convert.ToDouble(v) == 0), delegate { Each(d => d["weather"] = Weather("")); })); we.DropDownItems.Add(new ToolStripSeparator());
-            foreach (var k in Kinds) { var q = k[0]; bool on = Store.Get(w, q, 0.0) > 0; we.DropDownItems.Add(Item(k[1], on, delegate { Each(d => { if (!d.ContainsKey("weather")) d["weather"] = Weather("mist:25"); var x = Store.Child(d, "weather"); x[q] = on ? 0 : 55; if (q == "storm" && !on && Store.Get(x, "rain", 0.0) == 0) x["rain"] = 55; }); })); }
+            foreach (var k in Kinds) { var q = k[0]; bool on = Store.Get(w, q, 0.0) > 0; we.DropDownItems.Add(Item(k[1], on, delegate { Each(d => { if (!d.ContainsKey("weather")) d["weather"] = Weather("mist:20"); var x = Store.Child(d, "weather"); x[q] = on ? 0 : 55; if (q == "storm" && !on && Store.Get(x, "rain", 0.0) == 0) x["rain"] = 55; }); })); }
             bool gl = now.ContainsKey("glass") && Store.Get(Store.Child(now, "glass"), "on", false); m.Add(Item("Foggy window", gl, delegate { Each(d => Store.Child(d, "glass")["on"] = !gl); }));
             var wi = new ToolStripMenuItem("Widgets"); m.Add(wi);
             foreach (var k in new[] { new[] { "clock", "Clock" }, new[] { "calendar", "Calendar" }, new[] { "stats", "PC monitor" }, new[] { "viz", "Music visualizer" }, new[] { "np", "Now playing" }, new[] { "todo", "To-do list" }, new[] { "focus", "Focus timer" }, new[] { "apps", "Shortcuts" } }) { var q = k[0]; bool on = now.ContainsKey(q) ? Store.Get(Store.Child(now, q), "on", q == "clock" || q == "calendar") : q == "clock" || q == "calendar"; wi.DropDownItems.Add(Item(k[1], on, delegate { Each(d => Store.Child(d, q)["on"] = !on); })); }

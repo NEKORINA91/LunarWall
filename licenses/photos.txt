@@ -1,0 +1,34 @@
+PHOTO CREDITS
+
+NEKORINA91 doesn't own these photos. The photographers below gave them to everyone
+for free. Thank you both! If you like their work, please visit and support them.
+
+
+1. "Sunset by the Pier" by Paul Carmona (web/photos/pier.jpg)
+   Taken in:      Strahan, Tasmania, Australia
+   Photographer:  https://unsplash.com/@sydneylens
+   Photo:         https://unsplash.com/photos/ces8_Bo7bhQ
+   Published:     4 June 2017
+   License:       CC0 1.0 (public domain)
+
+2. "Canazei Granite Ridges" by Benjamin Voros (web/photos/peaks.jpg)
+   Taken in:      Canazei, Italy
+   Photographer:  https://unsplash.com/@vorosbenisop
+   Photo:         https://unsplash.com/photos/yrwpJwDNSHE
+   Published:     2 May 2017
+   License:       CC0 1.0 (public domain)
+
+
+WHY THEY ARE CC0
+Photos published on Unsplash before June 2017 were released under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+Unsplash later moved to its own license, so the photo pages now show that one.
+A CC0 release can't be taken back. Checked on 26 December 2026.
+
+The files came from the elementary OS wallpaper collection, which also lists both as CC0:
+https://github.com/elementary/wallpapers (debian/copyright, deb-packaging branch)
+
+CHANGES
+Both photos were cropped and resized for Lunar Wall.
+
+The photographers aren't connected with Lunar Wall and don't endorse it.

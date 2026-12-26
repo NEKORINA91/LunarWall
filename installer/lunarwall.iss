@@ -2,7 +2,7 @@
 ; GitHub builds this for you: see .github/workflows/release.yml
 
 #ifndef AppVersion
-  #define AppVersion "0.6.0"
+  #define AppVersion "0.7.0"
 #endif
 
 [Setup]
