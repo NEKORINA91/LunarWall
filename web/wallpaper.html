@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Lunar Wall</title>
+<meta http-equiv="Content-Security-Policy" content="default-src file: blob: data: 'unsafe-inline'; connect-src file: blob:">
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0f1c;cursor:default;user-select:none}
+#stage,#media,#layers,#fx,#shade{position:absolute;inset:0;width:100%;height:100%}
+#stage{overflow:hidden}
+#layers canvas{position:absolute;left:-3%;top:-3%;width:106%;height:106%}
+#media{overflow:hidden;isolation:isolate}
+#media video,#media img{position:absolute;inset:0;width:100%;height:100%}
+#media video{transition:opacity 1s linear}
+#media canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2}
+#shade{background:#000;opacity:0}
+#char{position:absolute;transform:translate(-50%,-50%);display:none}
+#char img{display:block;height:100%;transform-origin:50% 100%}
+#char.sway img{animation:sway 7s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(calc(var(--s)*-1deg)) scaleY(1)}50%{transform:rotate(calc(var(--s)*1deg)) scaleY(calc(1 + var(--s)*.006))}}
+body.still #char img{animation-play-state:paused}
+.w{position:absolute;transform:translate(-50%,-50%);font-size:calc(var(--u)*var(--z));color:var(--c);white-space:nowrap;opacity:var(--o);text-shadow:0 .1em .9em color-mix(in srgb,var(--sh) calc(var(--g)*1%),transparent),0 0 .12em color-mix(in srgb,var(--sh) calc(var(--g)*.9%),transparent),0 .04em .3em color-mix(in srgb,var(--sh) calc(var(--g)*.5%),transparent)}
+.w[hidden]{display:none}
+.time{font-size:7.6em;line-height:1;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.time small{font-size:.32em;margin-left:.3em;opacity:.75;letter-spacing:.04em}
+.date{text-align:center;font-size:1.36em;margin-top:.65em;opacity:.92}
+.panel{padding:1.25em 1.35em;border-radius:var(--r);background:color-mix(in srgb,var(--pc) calc(var(--p)*100%),transparent)}
+.cal h2{font-size:1.25em;font-weight:400;margin-bottom:.75em}
+.cal h2 b{font-weight:400;opacity:.6;margin-left:.35em}
+.grid{display:grid;grid-template-columns:repeat(7,2.15em);text-align:center;row-gap:.15em}
+.grid i{font-style:normal;opacity:.55;font-size:.82em;line-height:2.2em}
+.grid span{line-height:2.15em;font-variant-numeric:tabular-nums}
+.grid .t{background:var(--a);color:var(--on);border-radius:50%;text-shadow:none;font-weight:700}
+.stat{display:grid;grid-template-columns:5em 9em 3em;align-items:center;line-height:2em}
+.stat div{height:.32em;border-radius:1em;background:color-mix(in srgb,var(--c) 22%,transparent);overflow:hidden}
+.stat div i{display:block;height:100%;width:100%;transform-origin:0 0;background:var(--a)}
+.stat em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+#msg{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);color:#eaf2ff;background:rgba(8,14,32,.75);padding:.8em 1.2em;border-radius:.8em;font:15px Zen,sans-serif;display:none}
+body.edit .w,body.edit #char{cursor:grab;outline:1px dashed rgba(255,255,255,0);outline-offset:6px;border-radius:6px}
+body.edit .w:hover,body.edit #char:hover,body.edit .drag{outline-color:rgba(255,255,255,.8)!important}
+</style></head><body>
+<div id="stage"><div id="media"></div><div id="layers"><canvas></canvas><canvas></canvas></div>
+<div id="char"><img alt=""></div><div id="layers2"><canvas id="near" style="position:absolute;left:-3%;top:-3%;width:106%;height:106%"></canvas></div>
+<div id="shade"></div><canvas id="fx"></canvas>
+<div id="clock" class="w"><div class="time"></div><div class="date"></div></div>
+<div id="calendar" class="w"><div class="panel cal"></div></div>
+<div id="stats" class="w"><div class="panel"></div></div></div>
+<div id="msg"></div>
+<script src="shared.js"></script><script src="scenes.js"></script><script src="weather.js"></script><script src="enhance.js"></script><script src="wallpaper.js"></script>
+</body></html>

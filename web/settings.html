@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lunar Wall settings</title>
+<meta http-equiv="Content-Security-Policy" content="default-src file: blob: data: 'unsafe-inline'; connect-src 'none'">
+<link rel="stylesheet" href="fonts.css"><style>
+:root{--bg:#111827;--panel:#182135;--line:#2a3650;--ink:#e6edf9;--mute:#9aa8c2;--ice:#a9cdf5;--moon:#f0a27c}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 Zen,"Segoe UI",sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 392px;color-scheme:dark;user-select:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+main{padding:20px 22px;display:flex;flex-direction:column;gap:16px;min-width:0;overflow:auto}
+header{display:flex;align-items:center;gap:14px}
+h1{font:400 23px Mincho,serif;flex:1;white-space:nowrap}
+#view{position:relative;border-radius:12px;overflow:hidden;background:#000;width:100%;max-width:calc((100vh - 268px)*1.7778);margin:0 auto;aspect-ratio:16/9;flex:none}
+#view iframe{border:0;width:100%;height:100%;display:block}
+.hint{color:var(--mute);font-size:13px;text-align:center;margin-top:-6px}
+#shelf{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.card{border:0;background:none;padding:0;text-align:left;cursor:pointer;font-size:12.5px;color:var(--mute);transition:transform .2s}
+.card canvas,.card .add{display:grid;place-items:center;width:100%;aspect-ratio:16/10;border-radius:8px;margin-bottom:5px;box-shadow:0 0 0 1px var(--line)}
+.card .add{background:var(--panel);color:var(--ice)}
+.card:hover{transform:translateY(-3px);color:var(--ink)}
+.card[aria-pressed=true]{color:var(--ink)}.card[aria-pressed=true] canvas,.card[aria-pressed=true] .add{box-shadow:0 0 0 2px var(--moon)}
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;padding:16px 2px 13px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent}
+nav button:hover{color:var(--ink)}nav button[aria-selected=true]{color:var(--ink);border-color:var(--moon)}
+#body{overflow:auto;padding:18px 20px 30px;flex:1;scrollbar-width:thin}
+section{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}section:last-child{border:0}
+h2{font-size:15px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.r{display:grid;grid-template-columns:112px 1fr 50px;gap:12px;align-items:center;min-height:34px}
+.r output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.r.two{grid-template-columns:1fr auto}.r small{display:block;color:var(--mute);font-size:12.5px;line-height:1.35}
+input[type=range]{appearance:none;width:100%;height:20px;background:none;cursor:pointer;--f:0%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ice) var(--f),#33415f var(--f))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6px;box-shadow:0 0 0 4px var(--panel)}
+input[type=checkbox]{appearance:none;width:38px;height:22px;border-radius:22px;background:#3a4967;position:relative;cursor:pointer;transition:background .15s;flex:none}
+input[type=checkbox]:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+input[type=checkbox]:checked{background:#5c92cf}input[type=checkbox]:checked:after{transform:translateX(16px)}
+select,.btn{background:#222e48;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;max-width:100%}
+.btn:hover,select:hover{border-color:var(--ice)}
+.r select{grid-column:2/4;width:100%}
+input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+.col{grid-column:2/4;display:flex;gap:10px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.chips .btn[aria-pressed=true]{border-color:var(--moon)}
+.pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.pal{border:1px solid var(--line);border-radius:8px;padding:9px 4px 7px;cursor:pointer;font-size:12.5px;background:var(--p);color:var(--t)}.pal:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--a);margin:0 auto 4px}.pal:hover{border-color:var(--ice)}
+.note{color:var(--mute);font-size:13px;margin:6px 0}
+#trim{position:relative;height:40px;margin:6px 0 2px;background:#222e48;border-radius:8px;touch-action:none}
+#trim .in{position:absolute;top:0;bottom:0;background:rgba(169,205,245,.28);border-block:2px solid var(--ice)}
+#trim .h{position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;border:0;background:var(--ice);border-radius:5px;cursor:ew-resize}
+.tt{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:8px}
+@media(max-width:1000px){body{grid-template-columns:minmax(0,1fr) 340px}#shelf{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main><header><h1>Lunar Wall</h1><select id="mon" aria-label="Which screen to edit" hidden></select></header>
+<div id="view"><iframe src="wallpaper.html#preview" title="Live preview"></iframe></div>
+<p class="hint">Drag the clock, calendar or character in the preview to move it.</p><div id="shelf"></div></main>
+<aside><nav role="tablist"></nav><div id="body"></div></aside>
+<script src="shared.js"></script><script src="scenes.js"></script><script src="settings.js"></script></body></html>

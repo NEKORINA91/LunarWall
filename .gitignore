@@ -1,0 +1,33 @@
+# Built app: rebuild.bat makes it again, so it doesn't belong in Git
+*.exe
+*.pdb
+*.zip
+bin/
+obj/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+
+# Personal: your own settings, logs and wallpapers
+settings.json
+settings.json.*
+log.txt
+my-media/
+*.mp4
+*.webm
+*.mov
+*.m4v
+*.gif
+
+# Windows and editor clutter
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+.vs/
+.vscode/
+*.user

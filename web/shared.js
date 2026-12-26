@@ -1,0 +1,52 @@
+// Settings shared by the wallpaper page and the settings window.
+const SCENES = [
+  { id:'lunar',  name:'Lunar Eclipse', weather:{ mist:25 } },
+  { id:'snow',   name:'Snowfield',     weather:{ snow:55, mist:20 } },
+  { id:'sakura', dark:true, name:'Sakura Hill',   weather:{ petals:55, sun:20 } },
+  { id:'city',   name:'Rainy City',    weather:{ rain:60, fog:20 } },
+  { id:'forest', dark:true, name:'Misty Forest',  weather:{ fog:55, mist:35 } },
+  { id:'sunny', dark:true,  name:'Sunny Meadow',  weather:{ sun:60 } },
+];
+const NO_WEATHER = { fog:0, mist:0, rain:0, storm:0, snow:0, petals:0, sun:0 };
+const FONTS = {
+  mincho:['Mincho','Mincho'], zen:['Zen','Zen Gothic'], chakra:['Chakra','Techno'],
+  unica:['Unica','Tall'], nunito:['Nunito','Rounded'],
+};
+const DEFAULT_SCENE = {
+  type:'scene', scene:'lunar',              // type: scene | video | image
+  video:'', image:'',
+  fit:'cover', zoom:100, posX:50, posY:50,
+  trimStart:0, trimEnd:0, speed:100, volume:0, smoothLoop:true,
+  bright:100, contrast:100, sat:100, hue:0, blur:0, dim:0,
+  weather:{ ...NO_WEATHER, mist:25 }, wind:30, parallax:35,
+  enh:{ on:false, sharp:50, clarity:30, clean:25, vivid:20 },
+  char:{ on:false, path:'', x:75, y:58, size:80, sway:30 },
+  clock:{ on:true, x:50, y:16, size:100, font:'mincho', color:'auto', h24:true, seconds:false, date:true, glow:40, opacity:100 },
+  calendar:{ on:true, x:87, y:27, size:100, font:'zen', color:'auto', panel:35, monday:true, accent:'auto', panelColor:'auto', radius:35, glow:40, opacity:100 },
+  stats:{ on:false, x:87, y:58, size:100, font:'zen', color:'auto', panel:35, accent:'auto', panelColor:'auto', radius:35, glow:40, opacity:100 },
+};
+const DEFAULT_GLOBAL = { sameAll:true, fps:30, scale:75, pauseCovered:true, pauseGame:true, pauseBattery:false };
+
+// 'auto' text is dark on bright scenes and pale everywhere else
+const darkInk = s => s.type === 'scene' && !!(SCENES.find(x => x.id === s.scene) || {}).dark;
+const ENHANCE = { Natural:{ sharp:35, clarity:15, clean:15, vivid:10 }, Crisp:{ sharp:70, clarity:40, clean:20, vivid:20 }, Vivid:{ sharp:50, clarity:50, clean:25, vivid:60 }, 'Fix old video':{ sharp:55, clarity:25, clean:75, vivid:20 } };
+// Ready-made widget colors: text, accent, panel
+const PALETTES = [
+  ['Moonlight','#eaf2ff','#a9cdf5','#0a1230'], ['Eclipse','#ffe3d0','#f0a27c','#2a1020'], ['Sakura','#ffe6ef','#f58fb5','#4a1c36'], ['Mint','#e2fff4','#6fe0b5','#0b2c2a'],
+  ['Lavender','#f1eaff','#b79cff','#1f1640'], ['Gold','#fff3d2','#f5c451','#2b210c'], ['Neon','#d9fbff','#ff5fd2','#0a0f2c'], ['Ink','#1d2140','#c2456f','#ffffff'],
+];
+const isGif = u => /\.gif([?#]|$)/i.test(u) || u.includes('#gif');
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+function merge(base, over){
+  const out = {};
+  for (const k in base) out[k] = isObj(base[k]) ? merge(base[k], (over && over[k]) || {}) : (over && over[k] != null ? over[k] : base[k]);
+  return out;
+}
+const globalOf = cfg => merge(DEFAULT_GLOBAL, (cfg && cfg.global) || {});
+function sceneOf(cfg, key){
+  const all = (cfg && cfg.scenes) || {};
+  const own = !globalOf(cfg).sameAll && all[key];
+  return merge(DEFAULT_SCENE, own || all.all || {});
+}
+const host = window.chrome && window.chrome.webview;
+const toHost = m => { if (host) host.postMessage(JSON.stringify(m)); };
