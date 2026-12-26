@@ -93,7 +93,7 @@ function look(){
 function behindOnly(){ const a = weather.active; weather.active = false; behind.fresh = true; const b = behind(); weather.active = a; behind.fresh = true; return b; }
 function brightAt(o){ if (!seen) return darkInk(S) ? 1 : 0; let s = 0, n = 0; const x = o.x / 100 * 24 | 0, y = o.y / 100 * 14 | 0; for (let j = y - 1; j <= y + 1; j++) for (let i = x - 2; i <= x + 2; i++) if (i >= 0 && i < 24 && j >= 0 && j < 14){ const k = (j * 24 + i) * 4; s += seen.d[k] * .299 + seen.d[k + 1] * .587 + seen.d[k + 2] * .114; n++; } return s / n / 255 * (1 - S.dim / 100) * S.bright / 100; }
 const lum = c => { const m = /^#(..)(..)(..)/.exec(c); return m ? (parseInt(m[1], 16) * .299 + parseInt(m[2], 16) * .587 + parseInt(m[3], 16) * .114) / 255 : c.includes('%,2') || c.includes('%,3') ? .3 : .8; };
-function widgets(){ WIDGETS.forEach(k => place($('#' + k), S[k])); viz.set(S.viz); $('#viz canvas').style.filter = S.viz.on && S.viz.glow ? `drop-shadow(0 0 ${S.viz.glow / 45}vh ${viz.a})` : ''; $('#pulse').style.display = S.viz.on && S.viz.pulse ? '' : 'none'; $('#pulse').style.background = `radial-gradient(circle at ${S.viz.x}% ${S.viz.y}%, color-mix(in srgb, ${viz.a} 55%, transparent), transparent 62%)`; music(0); next(); clearInterval(widgets.id); const shift = WIDGETS.some(k => S[k].on && S[k].color === 'shift'); if (shift && running) widgets.id = setInterval(() => WIDGETS.forEach(k => { if (S[k].color === 'shift') place($('#' + k), S[k]); if (k === 'viz' && S.viz.color === 'shift') viz.set(S.viz); }), 1000); }
+function widgets(){ WIDGETS.forEach(k => place($('#' + k), S[k])); viz.also = S.np.on; viz.set(S.viz); $('#viz canvas').style.filter = S.viz.on && S.viz.glow ? `drop-shadow(0 0 ${S.viz.glow / 45}vh ${viz.a})` : ''; $('#pulse').style.display = S.viz.on && S.viz.pulse ? '' : 'none'; $('#pulse').style.background = `radial-gradient(circle at ${S.viz.x}% ${S.viz.y}%, color-mix(in srgb, ${viz.a} 55%, transparent), transparent 62%)`; Desk.refresh(); music(0); next(); clearInterval(widgets.id); const shift = WIDGETS.some(k => S[k].on && S[k].color === 'shift'); if (shift && running) widgets.id = setInterval(() => WIDGETS.forEach(k => { if (S[k].color === 'shift') place($('#' + k), S[k]); if (k === 'viz' && S.viz.color === 'shift') viz.set(S.viz); }), 1000); }
 function place(el, o){ el.hidden = !o.on; el.style.left = o.x + '%'; el.style.top = o.y + '%'; el.style.setProperty('--z', o.size / 100); const dk = brightAt(o) > .6, hue = o.color === 'shift' ? Date.now() / 1000 * 3 % 360 | 0 : seen ? seen.hue : 215;
   const c = o.color === 'auto' ? (dk ? '#232444' : '#eaf2ff') : o.color === 'match' || o.color === 'shift' ? (dk ? `hsl(${hue},60%,26%)` : `hsl(${hue},85%,84%)`) : o.color;
   const a = !o.accent || o.accent === 'auto' ? c : o.accent, darkText = lum(c) < .5, set = (k, v) => el.style.setProperty(k, v);
@@ -110,7 +110,10 @@ function calendar(d){
   const y = d.getFullYear(), m = d.getMonth(), mon = S.calendar.monday, first = (new Date(y, m, 1).getDay() + (mon ? 6 : 0)) % 7, n = new Date(y, m + 1, 0).getDate(); const names = ['Su','Mo','Tu','We','Th','Fr','Sa']; if (mon) names.push(names.shift());
   $('#calendar .cal').innerHTML = `<h2>${d.toLocaleDateString('en-GB', { month:'long' })}<b>${y}</b></h2><div class="grid">` + names.map(x => `<i>${x}</i>`).join('') + '<span></span>'.repeat(first) + Array.from({ length:n }, (_, i) => `<span${i + 1 === d.getDate() ? ' class="t"' : ''}>${i + 1}</span>`).join('') + '</div>';
 }
-function stats(m){ $('#stats .panel').innerHTML = [['CPU', m.cpu], ['Memory', m.ram], ['Battery', m.bat]].filter(r => r[1] >= 0).map(([n, v]) => `<div class="stat">${n}<div><i style="transform:scaleX(${v / 100})"></i></div><em>${Math.round(v)}%</em></div>`).join(''); }
+let lastStats = {}, lastOwn = null;
+function stats(m){ lastStats = m; const row = (n, v, t) => `<div class="stat">${n}<div><i style="transform:scaleX(${Math.min(1, v / 100)})"></i></div><em>${t || Math.round(v) + '%'}</em></div>`, o = S.stats.own && lastOwn;
+  $('#stats .panel').innerHTML = [['CPU', m.cpu], ['Memory', m.ram], ['Battery', m.bat]].filter(r => r[1] >= 0).map(r => row(...r)).join('') + (S.stats.own ? '<div class="stat" style="display:block;opacity:.65;margin-top:.4em">Lunar Wall uses</div>' + (o ? row('CPU', o.cpu, o.cpu.toFixed(1) + '%') + (o.gpu >= 0 ? row('Graphics', o.gpu) : '') + row('Memory', o.ram / 20, Math.round(o.ram) + ' MB') : '<div class="stat" style="display:block">Measuring…</div>') : ''); }
+function own(m){ lastOwn = { cpu:+m.cpu, ram:+m.ram, gpu:+m.gpu }; stats(lastStats); }
 stats({ cpu:12, ram:48, bat:100 });
 
 /* ---------- parallax: glides to the mouse, then stops working completely ---------- */
@@ -132,7 +135,7 @@ function frame(now){
   const moving = Math.abs(mx - px) + Math.abs(my - py) > .002; if (moving){ const e = 1 - Math.exp(-dt * 5); px += (mx - px) * e; py += (my - py) * e; parallax(); }
   if (weather.active || glass.on) drawFx(); music(dt); if (running && (weather.active || moving || glass.busy() || viz.busy())) next();
 }
-function music(dt){ if (!S.viz.on) return; viz.draw(dt); const p = (viz.beat * S.viz.pulse / 100 * .8).toFixed(3); if (p !== music.p) $('#pulse').style.opacity = music.p = p; }
+function music(dt){ if (S.np.on){ if (!S.viz.on){ viz.step(dt); viz.dirty = false; } if (viz.moving || dt === 0) Desk.wave(); } if (!S.viz.on) return; viz.draw(dt); const p = (viz.beat * S.viz.pulse / 100 * .8).toFixed(3); if (p !== music.p) $('#pulse').style.opacity = music.p = p; }
 function drawFx(){ weather.draw(clockT); if (glass.on) glass.draw(clockT); }
 // Everything behind the glass, drawn small: the glass blurs and bends it.
 const back = document.createElement('canvas'), base = document.createElement('canvas'); let baseId = '';
@@ -154,14 +157,15 @@ function resize(){ document.body.style.setProperty('--u', innerHeight / 67.5 + '
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 120); });
 
 let hidden = false;                                      // stream mode hides every widget, clock included
-function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
+function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); Desk.set(cfg); G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
 function run(on){ running = on; document.body.classList.toggle('still', !on); if (on){ prev = performance.now(); const v = vids[cur]; if (v) play(v); tick(); next(); } else vids.forEach(v => v.pause()); if (gif) gif.run(on); widgets(); }
 let waiting = null;
 function change(m){ hidden = !!m.stream;                                      // timed changes fade; your own edits show at once
   if (waiting){ waiting = m; return; } if (!m.fade || !running) return apply(m.config, m.key);
   waiting = m; $('#veil').style.opacity = 1; setTimeout(() => { const w = waiting; waiting = null; apply(w.config, w.key); setTimeout(() => $('#veil').style.opacity = 0, 250); }, 600);
 }
-function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && glass.on && S.glass.wipe){ glass.wipe((m.x + 1) / 2, (m.y + 1) / 2); next(); } if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'audio' && S.viz.on && running){ viz.hear(m.b); viz.moving = true; next(); } if (m.t === 'compare'){ compare = m.on; render(); } if (m.t === 'seek' && vids[cur]) { vids[cur].currentTime = m.at; } }
+function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && glass.on && S.glass.wipe){ glass.wipe((m.x + 1) / 2, (m.y + 1) / 2); next(); } if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'np') Desk.song(m); if (m.t === 'focus') Desk.focus(m); if (m.t === 'click') Desk.press(m.x, m.y); if (m.t === 'mouse') Desk.hover(m.h ? Desk.at((m.x + 1) / 2, (m.y + 1) / 2) : null);
+  if (m.t === 'own') own(m); if (m.t === 'audio' && (S.viz.on || S.np.on) && running){ viz.hear(m.b); viz.moving = true; next(); } if (m.t === 'compare'){ compare = m.on; render(); } if (m.t === 'seek' && vids[cur]) { vids[cur].currentTime = m.at; } }
 if (host && !preview) host.addEventListener('message', e => onMsg(typeof e.data === 'string' ? JSON.parse(e.data) : e.data));
 
 /* ---------- drag widgets around, only in the settings preview ---------- */
@@ -174,4 +178,4 @@ if (preview){
   });
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; if (glass.on && S.glass.wipe) glass.wipe(e.clientX / innerWidth, e.clientY / innerHeight); if (S.parallax || glass.on) next(); }); parent.postMessage({ t:'ready' }, '*');
 }
-apply({}, key); toHost({ t:'ready' });
+Desk.build(); apply({}, key); toHost({ t:'ready' });

@@ -2,6 +2,7 @@
 *.exe
 *.pdb
 build.log
+dist/
 *.zip
 bin/
 obj/

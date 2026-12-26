@@ -43,9 +43,14 @@ const DEFAULT_SCENE = {
   char:{ on:false, path:'', x:75, y:58, size:80, sway:30 },
   clock:{ on:true, x:50, y:16, size:100, font:'mincho', color:'auto', h24:true, seconds:false, date:true, glow:40, opacity:100 },
   calendar:{ on:true, x:87, y:27, size:100, font:'zen', color:'auto', panel:35, monday:true, accent:'auto', panelColor:'auto', radius:35, glow:40, opacity:100 },
-  stats:{ on:false, x:87, y:58, size:100, font:'zen', color:'auto', panel:35, accent:'auto', panelColor:'auto', radius:35, glow:40, opacity:100 },
+  stats:{ on:false, x:87, y:58, size:100, font:'zen', color:'auto', panel:35, accent:'auto', panelColor:'auto', radius:35, glow:40, opacity:100, own:false },
+  np:{ on:false, x:50, y:80, size:100, panel:82, radius:45, font:'zen', color:'auto', accent:'auto', panelColor:'auto', glow:20, opacity:100 },
+  todo:{ on:false, x:12, y:27, size:100, panel:55, radius:35, font:'zen', color:'auto', accent:'auto', panelColor:'auto', glow:20, opacity:100 },
+  focus:{ on:false, x:12, y:68, size:100, panel:55, radius:35, font:'zen', color:'auto', accent:'auto', panelColor:'auto', glow:20, opacity:100 },
+  apps:{ on:false, x:87, y:80, size:100, cols:4, labels:true, panel:35, radius:35, font:'zen', color:'auto', accent:'auto', panelColor:'auto', glow:20, opacity:100 },
 };
 const VIZ_SPOT = { ring:[50, 46.8], picture:[50, 46.8], bars:[50, 88], mirror:[50, 82], wave:[50, 89] };
+const DEFAULT_FOCUS = { work:25, rest:5, long:15, rounds:4, auto:true, sound:true };
 const DEFAULT_GLOBAL = { sameAll:true, fps:30, scale:75, pauseCovered:true, pauseGame:true, pauseBattery:false,
   stream:{ hide:true, freeze:true, obs:false },
   cycle:{ on:false, mode:'every', every:30, what:'saves', order:'order', times:[{ at:'06:00', id:'scene:sunny' }, { at:'18:00', id:'scene:sakura' }, { at:'21:00', id:'scene:lunar' }] } };
@@ -58,8 +63,8 @@ const PALETTES = [
   ['Moonlight','#eaf2ff','#a9cdf5','#0a1230'], ['Eclipse','#ffe3d0','#f0a27c','#2a1020'], ['Sakura','#ffe6ef','#f58fb5','#4a1c36'], ['Mint','#e2fff4','#6fe0b5','#0b2c2a'],
   ['Lavender','#f1eaff','#b79cff','#1f1640'], ['Gold','#fff3d2','#f5c451','#2b210c'], ['Neon','#d9fbff','#ff5fd2','#0a0f2c'], ['Ink','#1d2140','#c2456f','#ffffff'],
 ];
-const WEB_VERSION = '0.5';                         // must match AssemblyVersion in src/LunarWall.cs
-const WIDGETS = ['clock', 'calendar', 'stats', 'viz'];
+const WEB_VERSION = '0.6';                         // must match AssemblyVersion in src/LunarWall.cs
+const WIDGETS = ['clock', 'calendar', 'stats', 'viz', 'np', 'todo', 'focus', 'apps'];
 const isGif = u => /\.gif([?#]|$)/i.test(u) || u.includes('#gif');
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 function merge(base, over){

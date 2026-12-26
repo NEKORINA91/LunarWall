@@ -10,7 +10,7 @@ class Visualizer {
   }
   set(o){ this.o = o; if (o.pic !== this.src){ this.src = o.pic; this.img = null; if (o.pic){ const i = this.img = new Image(); i.onload = () => { this.dirty = true; if (this.ready) this.ready(); }; i.src = o.pic; } }
     const wide = o.style === 'ring' || o.style === 'picture' ? [44, 44] : o.style === 'wave' ? [120, 22] : [96, 20]; this.el.style.width = wide[0] * o.size / 100 + 'vh'; this.el.style.height = wide[1] * o.size / 100 + 'vh'; const css = getComputedStyle(this.el); this.c = css.getPropertyValue('--c').trim() || '#fff'; this.a = css.getPropertyValue('--a').trim() || this.c; this.dirty = true; }
-  busy(){ return this.o && this.o.on && (this.dirty || this.moving); }
+  busy(){ return this.o && (this.o.on || this.also) && (this.dirty || this.moving); }
   step(dt){
     if (performance.now() - (this.heard || 0) > 250) this.to.fill(0); let sum = 0;
     for (let i = 0; i < 48; i++){ const t = Math.min(1.15, this.to[i] * this.o.power / 50), k = t > this.v[i] ? 26 : 7; this.v[i] += (t - this.v[i]) * (1 - Math.exp(-dt * k)); if (this.v[i] < .002) this.v[i] = 0; sum += this.v[i]; }

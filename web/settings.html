@@ -23,7 +23,7 @@ h3{font:700 15px Zen,sans-serif;display:flex;align-items:center;justify-content:
 .save .x{position:absolute;right:4px;top:4px;border:0;border-radius:6px;background:rgba(10,15,28,.82);padding:2px 8px;cursor:pointer;font-size:12.5px;opacity:0}.save:hover .x,.save .x:focus-visible{opacity:1}.save .x.sure{opacity:1;background:#b3423f}
 .slot{display:grid;grid-template-columns:104px 1fr 34px;gap:8px;margin-bottom:8px}.slot input,.slot select{background:#222e48;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0}.slot .btn{padding:6px 0}
 aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-nav{display:grid;grid-template-columns:repeat(6,1fr);font-size:13px;border-bottom:1px solid var(--line)}
+nav{display:grid;grid-template-columns:repeat(7,auto);font-size:12.5px;border-bottom:1px solid var(--line)}
 nav button{background:none;border:0;padding:16px 2px 13px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent}
 nav button:hover{color:var(--ink)}nav button[aria-selected=true]{color:var(--ink);border-color:var(--moon)}
 #body{overflow:auto;padding:18px 20px 30px;flex:1;scrollbar-width:thin}
@@ -43,8 +43,11 @@ select,.btn{background:#222e48;border:1px solid var(--line);border-radius:8px;pa
 .r select{grid-column:2/4;width:100%}
 input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
 .col{grid-column:2/4;display:flex;gap:10px;align-items:center}
+details{margin-top:8px}summary{cursor:pointer;color:var(--ice);padding:6px 0}
 #stale{background:#4a2c22;border:1px solid var(--moon);border-radius:8px;padding:10px 14px}
 .about p{margin-bottom:12px;user-select:text}.about .links{display:grid;gap:8px;grid-template-columns:1fr 1fr}.about .yt{grid-column:1/-1;background:#5c92cf;border-color:#5c92cf;color:#fff;padding:10px}.about ul{padding-left:18px;margin-bottom:12px}.about li{margin-bottom:5px}.about .big{font:400 26px Mincho,serif;margin-bottom:2px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:7px}.row img,.row u{width:26px;height:26px;object-fit:contain;text-decoration:none;display:grid;place-items:center;background:#33415f;border-radius:6px}.row img{background:none}.txt{background:#222e48;border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;min-width:0}.row .btn{padding:6px 9px}.add{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.r.two+.row{margin-top:10px}
+.meter{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.meter div{background:#222e48;border-radius:8px;padding:9px 11px;color:var(--mute);font-size:12.5px}.meter b{display:block;font-size:19px;font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.chips .btn[aria-pressed=true]{border-color:var(--moon)}
 .pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.pal{border:1px solid var(--line);border-radius:8px;padding:9px 4px 7px;cursor:pointer;font-size:12.5px;background:var(--p);color:var(--t)}.pal:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--a);margin:0 auto 4px}.pal:hover{border-color:var(--ice)}
 .note{color:var(--mute);font-size:13px;margin:6px 0}
@@ -58,6 +61,6 @@ input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-rad
 <main><header><h1>Lunar Wall</h1><button class="btn" id="about">About</button><select id="mon" aria-label="Which screen to edit" hidden></select></header>
 <div id="stale" hidden><b>One more step to finish the update.</b> Right-click the moon icon near the clock, choose Exit, then open LunarWall.exe again.</div>
 <div id="view"><iframe src="wallpaper.html#preview" title="Live preview"></iframe></div>
-<p class="hint">Drag the clock, calendar or character in the preview to move it.</p><div id="shelf"></div><h3>My saved wallpapers <button class="btn" id="keep">Save this look</button></h3><div id="saves"></div></main>
+<p class="hint">Drag any widget or your character in the preview to move it.</p><div id="shelf"></div><h3>My saved wallpapers <button class="btn" id="keep">Save this look</button></h3><div id="saves"></div></main>
 <aside><nav role="tablist"></nav><div id="body"></div></aside>
 <script src="shared.js"></script><script src="scenes.js"></script><script src="settings.js"></script></body></html>

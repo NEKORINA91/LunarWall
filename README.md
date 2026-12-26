@@ -15,8 +15,15 @@ A free, lightweight live wallpaper app for Windows 11, with moving scenes, weath
 - Music visualizer that moves with your PC's sound: ring, bars, mirror, wave or your own PNG
 - Stream mode that hides widgets and freezes the wallpaper, by shortcut or when OBS opens
 - Foggy window effect with drops, which you can wipe with the mouse
+- Now playing card with the cover, live waveform and play, pause and skip buttons
+- To-do list, focus timer and app shortcuts that work right on the desktop
+- Performance check that shows what Lunar Wall itself uses
 - Clock, calendar and PC monitor widgets with color themes and 21 fonts, plus the fonts on your PC
 - Pauses behind maximized windows and full-screen games
+
+## Install it
+
+Download `LunarWall-Setup` from [Releases](https://github.com/NEKORINA91/LunarWall/releases) and run it. It installs for your account only and doesn't need administrator rights. Windows may warn about an unknown publisher, because the app isn't signed.
 
 ## Run it from this repo
 
@@ -34,16 +41,23 @@ To remove it, turn off **Start with Windows**, choose **Exit**, then delete this
 
 | File | What it does |
 | --- | --- |
+| `src/Media.cs` | Now playing |
+| `src/Desk.cs` | To-do list, focus timer, shortcuts, performance check |
 | `src/Sound.cs` | Sound levels for the music visualizer |
 | `src/LunarWall.cs` | The Windows part: desktop layer, tray menu, pausing. Run `rebuild.bat` after editing anything in `src`. |
 | `web/scenes.js` | The painted scenes |
 | `web/weather.js` | Rain, snow, fog and the rest |
 | `web/visualizer.js` | Drawing the music visualizer |
+| `web/widgets.js` | The widgets with buttons |
 | `web/glass.js` | The foggy window and drops |
 | `web/enhance.js` | Photo, GIF and video enhancing |
 | `web/wallpaper.js` | Clock, calendar, video playback |
 | `web/settings.js` | The settings window |
 | `web/shared.js` | Default settings and color themes |
+
+## Make the installer
+
+In GitHub, open **Actions > release > Run workflow**, then download the installer from the finished run. Pushing a tag like `v0.6.0` also adds it to a GitHub Release.
 
 ## Privacy and security
 

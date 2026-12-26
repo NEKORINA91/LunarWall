@@ -1,0 +1,46 @@
+name: release
+
+# Run it by hand from the Actions tab: the installer is then a download on the finished run.
+# Or push a tag like v0.6.0, and the installer is attached to a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:LunarWall.exe /win32manifest:src\app.manifest /win32icon:src\app.ico /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll /r:System.Web.Extensions.dll (Get-ChildItem src\*.cs).FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          function Find-Inno { Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Directory -Filter 'Inno Setup*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'ISCC.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          $iscc = Find-Inno
+          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = Find-Inno }
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { (Get-Item LunarWall.exe).VersionInfo.FileVersion -replace '\.0$', '' }
+          & $iscc "/DAppVersion=$v" installer\lunarwall.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LunarWall-Setup
+          path: dist/*.exe
+
+      - name: Attach to a GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true
