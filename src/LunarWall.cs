@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 
 namespace LunarWall
 {
@@ -35,8 +35,13 @@ namespace LunarWall
             using (var mutex = new Mutex(true, "LunarWall.OneCopy", out first))
             using (var openSettings = new EventWaitHandle(false, EventResetMode.AutoReset, "LunarWall.OpenSettings"))
             {
-                bool updated = false;
-                if (!first)
+                bool updated = false, again = args.Contains("--again");
+                if (!first && again)                                // restarted from settings: wait for the old copy to finish closing
+                {
+                    try { if (!mutex.WaitOne(12000)) return; } catch (AbandonedMutexException) { }
+                    Thread.Sleep(2500);
+                }
+                else if (!first)
                 {
                     updated = CloseOlderCopy();
                     if (!updated) { openSettings.Set(); return; }   // already running: just open its settings
@@ -44,6 +49,7 @@ namespace LunarWall
                     Thread.Sleep(1500);                             // give the old copy's web engine time to close
                 }
                 try { File.Delete(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LunarWall.old.exe")); } catch { }
+                if (again) openSettings.Set();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -232,7 +238,7 @@ namespace LunarWall
             {
                 var options = new CoreWebView2EnvironmentOptions(
                     // Occlusion checks think a wallpaper is "hidden" and stop videos, so they are off: we do our own pausing.
-                    "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --force_low_power_gpu --allow-file-access-from-files " +
+                    "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --allow-file-access-from-files " + Gpu.Argument + " " +
                     // Security: no internet address can be looked up, so the wallpaper can't go online.
                     "--host-resolver-rules=\"MAP * ~NOTFOUND\" --disable-background-networking --disable-component-update --disable-sync --no-pings");
                 options.IsCustomCrashReportingEnabled = true;   // means "don't send crash reports to Microsoft"
@@ -388,7 +394,7 @@ namespace LunarWall
         readonly WebView2 web = new WebView2(); readonly App app; bool ready;
         public SettingsWindow(App a)
         {
-            app = a; Text = "Lunar Wall"; Icon = a.AppIcon; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(17, 24, 39);
+            app = a; Text = "Lunar Wall"; Icon = a.AppIcon; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(22, 29, 77);
             var wa = Screen.PrimaryScreen.WorkingArea; float k; using (var g = CreateGraphics()) k = g.DpiX / 96f;
             Size = new Size(Math.Min((int)(1280 * k), wa.Width - 40), Math.Min((int)(820 * k), wa.Height - 40)); MinimumSize = new Size(Math.Min((int)(860 * k), wa.Width - 40), Math.Min((int)(560 * k), wa.Height - 40));
             web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; web.AllowExternalDrop = false; Controls.Add(web); Load += async delegate { await Open(); };
@@ -406,7 +412,7 @@ namespace LunarWall
         {
             if (!ready || IsDisposed) return;
             var mons = Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new { key = Wall.KeyOf(s), n = Screens.Number(s), x = s.Bounds.X, y = s.Bounds.Y, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary }).ToArray();
-            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2), sound = app.SoundState, check = app.LastCheck }); app.Greet();
+            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2), sound = app.SoundState, check = app.LastCheck, gpus = Gpu.Choices }); app.Greet();
         }
         public void Audio(object m) { try { if (ready && !IsDisposed && Visible && WindowState != FormWindowState.Minimized) Send(m); } catch (Exception e) { Log.Write(e.Message); } }
         void Send(object m) { web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); }
@@ -418,6 +424,7 @@ namespace LunarWall
                 case "ready": ready = true; Init(); break;
                 case "save": var c = m["config"] as Dictionary<string, object>; if (c != null) { var trusted = Shortcuts.List; Store.Config = c; Shortcuts.Guard(trusted); Store.CleanMedia(); Store.Save(); app.Push(); } break;
                 case "open": App.OpenLink(Store.Get(m, "what", "")); break;
+                case "restart": BeginInvoke(new Action(app.Restart)); break;
                 case "next": app.Next(); break;
                 case "identify": NumberCard.ShowAll(); break;
                 case "song": var act = Store.Get(m, "act", ""); var song = Store.Get(m, "id", ""); var on = Store.Get(m, "on", false); BeginInvoke(new Action(delegate { app.Song(act, song, on); })); break;
@@ -460,6 +467,12 @@ namespace LunarWall
                 }));
             }
         }
+        /// <summary>Closes and opens again with settings showing. The graphics chip can only change this way.</summary>
+        public void Restart()
+        {
+            try { Store.Save(); Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--again") { UseShellExecute = false }); } catch (Exception e) { Log.Write(e); return; }
+            ExitThread();
+        }
         void OnDisplay(object s, EventArgs e) { ui.BeginInvoke(new Action(delegate { Rebuild(2); })); }
         void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) locked = true; if (e.Reason == SessionSwitchReason.SessionUnlock) locked = false; }
         void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Suspend) asleep = true; if (e.Mode == PowerModes.Resume) asleep = false; }
@@ -474,10 +487,12 @@ namespace LunarWall
             if (ticks % 120 == 0) tries = 0;
             var bat = SystemInformation.PowerStatus; bool stop = frozen || streaming && StreamFlag("freeze", true) || Store.Flag("pauseBattery", false) && bat.PowerLineStatus == PowerLineStatus.Offline;
             var cover = Coverage.Check(walls.Select(w => w.Area).ToArray()); bool game = Store.Flag("pauseGame", true) && cover.Game;
+            // While you use the settings window, its preview does the moving: no need to draw everything twice.
+            bool editing = settings != null && settings.IsHandleCreated && settings.WindowState != FormWindowState.Minimized && Native.GetForegroundWindow() == settings.Handle; var at = editing ? settings.Bounds : Rectangle.Empty;
             for (int i = 0; i < walls.Count; i++)
             {
                 bool hidden = locked || asleep || Store.Flag("pauseCovered", true) && cover.Covered[i];
-                walls[i].Update(!(stop || hidden || game), hidden);
+                walls[i].Update(!(stop || hidden || game || editing && at.IntersectsWith(walls[i].Area)), hidden);
             }
             if (ticks % 5 == 0) WatchObs();
             bool hear = walls.Any(w => w.WantsSound) || settings != null && AnyScene("viz", "np");

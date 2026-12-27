@@ -3,6 +3,7 @@
 const Tour = (() => {
   const ALL = [
     { title:'Welcome to Lunar Wall', text:"Let's take a quick look around. It takes about a minute, and you can skip it any time.", moon:true },
+    { at:'#roll', title:'Roll the moon', text:'Drag the moon across to turn night into day. It only changes the colors of this window, never your wallpaper.' },
     { at:'#view', title:'Your live preview', text:'This shows your wallpaper as it will look. Drag the clock or any other widget to move it.' },
     { at:'#shelf', title:'Pick a wallpaper', text:'Choose a photo, or use Add to bring in your own video, photo or GIF.' },
     { at:'#kept', title:'Keep the ones you like', text:'Save this look keeps the wallpaper with its weather and widgets. Your own videos and photos are kept here by themselves.' },

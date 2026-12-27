@@ -1,6 +1,6 @@
 # Lunar Wall privacy statement
 
-Effective: 26 December 2026. Applies to Lunar Wall 0.8 and later.
+Effective: 27 December 2026. Applies to Lunar Wall 0.8 and later.
 
 ## Short version
 
@@ -19,7 +19,7 @@ If you turn on **Start with Windows**, it also adds one entry named `LunarWall` 
 
 ## What it looks at, but never saves or sends
 
-- **Mouse position:** to move the scene and wipe the foggy glass.
+- **Mouse position:** to move the scene, wipe the foggy glass and make water ripples.
 - **Left mouse clicks:** only while a widget with buttons is showing, and it only acts on clicks on the empty desktop.
 - **What is playing:** only while the now playing card or **Notice what I play a lot** is on, or once when you press Ctrl+Alt+F8. Windows shares the song or video title, artist, cover and position, the same as in its volume pop-up. This can include videos in your browser. Nothing is kept, except the songs described above.
 - **Window sizes and types:** to pause when something covers the wallpaper. It doesn't read window titles or what is inside them.

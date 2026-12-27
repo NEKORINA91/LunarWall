@@ -10,6 +10,7 @@ function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let 
 const NO_WEATHER = { fog:0, mist:0, rain:0, storm:0, snow:0, petals:0, leaves:0, sun:0 };
 const FONTS = {
   mincho:['Mincho','Mincho'], zen:['Zen','Zen Gothic'], chakra:['Chakra','Techno'],
+  mochiy:['Mochiy','Mochiy Pop, playful'],
   unica:['Unica','Tall'], nunito:['Nunito','Rounded'],
   'cinzel':['Cinzel','Cinzel, fantasy'],
   'playfair-display':['Playfair','Playfair, elegant'],
@@ -53,7 +54,7 @@ const DEFAULT_SCENE = {
 };
 const VIZ_SPOT = { ring:[50, 50], picture:[50, 50], bars:[50, 88], mirror:[50, 82], wave:[50, 89] };
 const DEFAULT_FOCUS = { work:25, rest:5, long:15, rounds:4, auto:true, sound:true };
-const DEFAULT_GLOBAL = { sameAll:true, fps:30, scale:75, pauseCovered:true, pauseGame:true, pauseBattery:false,
+const DEFAULT_GLOBAL = { sameAll:true, gpu:'', fps:30, scale:75, pauseCovered:true, pauseGame:true, pauseBattery:false,
   screens:{},                              // per screen: off, and whether it takes part in Cycle
   stream:{ hide:true, freeze:true, obs:false },
   cycle:{ on:false, mode:'every', every:30, what:'saves', order:'order', times:[{ at:'06:00', id:'scene:peaks' }, { at:'18:00', id:'scene:pier' }] } };
@@ -65,7 +66,7 @@ const PALETTES = [
   ['Moonlight','#eaf2ff','#a9cdf5','#0a1230'], ['Eclipse','#ffe3d0','#f0a27c','#2a1020'], ['Sakura','#ffe6ef','#f58fb5','#4a1c36'], ['Mint','#e2fff4','#6fe0b5','#0b2c2a'],
   ['Lavender','#f1eaff','#b79cff','#1f1640'], ['Gold','#fff3d2','#f5c451','#2b210c'], ['Neon','#d9fbff','#ff5fd2','#0a0f2c'], ['Ink','#1d2140','#c2456f','#ffffff'],
 ];
-const WEB_VERSION = '0.8';                         // must match AssemblyVersion in src/LunarWall.cs
+const WEB_VERSION = '0.9';                         // must match AssemblyVersion in src/LunarWall.cs
 const WIDGETS = ['clock', 'calendar', 'stats', 'viz', 'np', 'songs', 'todo', 'focus', 'apps'];
 const isGif = u => /\.gif([?#]|$)/i.test(u) || u.includes('#gif');
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);

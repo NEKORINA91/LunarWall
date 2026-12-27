@@ -23,7 +23,11 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 - Now playing card with the cover and play, pause and skip buttons
 - A heart to keep songs you love, and a list of what you're obsessed with right now
 - To-do list, focus timer and app shortcuts that work right on the desktop
-- Color themes and 21 fonts, plus the fonts already on your PC
+- Color themes and 22 fonts, plus the fonts already on your PC
+
+**A settings window with its own little planet**
+- Drag the moon to roll from a snowy night to a sakura or autumn day
+- It changes only the window's colors, never your wallpaper
 
 **More than one screen**
 - A map of your screens: press one to give it its own wallpaper, effects and widgets
@@ -33,6 +37,7 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 - Pauses behind maximized windows and full-screen games
 - Stream mode hides your widgets and freezes the wallpaper
 - A performance check shows what Lunar Wall itself uses
+- On laptops with two graphics chips, choose the battery-saving one or the fast one
 
 ## Install
 

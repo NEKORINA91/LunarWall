@@ -1,0 +1,42 @@
+/* The Nekorina91 look: soft colors, thick outlines, sticker shadows, and a day that rolls into night.
+   --day goes from 0 (snowy night) to 1 (sakura or autumn day). planet.js moves it. */
+:root{--day:0;--mix:calc(var(--day)*100%);--flip:clamp(0%,(var(--day) - .46)*1200%,100%);--ink:#231f4a;
+ --d-sky1:#a9cdf7;--d-sky2:#ffdcea;--d-base:#fff0f5;--d-card:#fff;--d-soft:#ffe3ed;--d-ink:#2b2454;--d-pop:#ff9dbf;--d-lav:#c3bcff;--d-sun:#ffe58f;--d-mint:#bfe6d4;--leaf:#ffb3cc;--leaf2:#ff8fb3;--ground:#a9d9a5}
+:root.autumn{--d-sky1:#a8d6dc;--d-sky2:#ffe2b8;--d-base:#fff3df;--d-card:#fffcf5;--d-soft:#ffe6c4;--d-ink:#3d241d;--d-pop:#ff9d5c;--d-lav:#cfc6ff;--d-sun:#ffd766;--d-mint:#d3dd9a;--leaf:#ffa34d;--leaf2:#e8703a;--ground:#dcb96f}
+:root{--sky1:color-mix(in srgb,var(--d-sky1) var(--mix),#0e1540);--sky2:color-mix(in srgb,var(--d-sky2) var(--mix),#4a5cb4);--base:color-mix(in srgb,var(--d-base) var(--mix),#161d4d);--card:color-mix(in srgb,var(--d-card) var(--mix),#27316f);--soft:color-mix(in srgb,var(--d-soft) var(--mix),#1c2459);
+ --txt:color-mix(in srgb,var(--d-ink) var(--flip),#f4f7ff);--line:color-mix(in srgb,var(--d-ink) var(--flip),#e4ebff);--drop:color-mix(in srgb,var(--d-ink) var(--mix),#070b26);
+ --pop:color-mix(in srgb,var(--d-pop) var(--mix),#a9e4ff);--lav:color-mix(in srgb,var(--d-lav) var(--mix),#b5b3ff);--sun:color-mix(in srgb,var(--d-sun) var(--mix),#f3f5ff);--mint:color-mix(in srgb,var(--d-mint) var(--mix),#8fb4ff)}
+*{box-sizing:border-box;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+h1,h2,h3,.pop{font-family:Mochiy,Zen,"Segoe UI",sans-serif;font-weight:400;line-height:1.2}
+.box{background:var(--card);border:2.5px solid var(--line);border-radius:18px;box-shadow:4px 5px 0 var(--drop)}
+
+.btn{min-height:36px;background:var(--sun);color:var(--ink);border:2px solid var(--drop);border-radius:11px;padding:5px 13px;font-weight:700;box-shadow:2px 3px 0 var(--drop);cursor:pointer;max-width:100%;transition:translate .1s,box-shadow .1s}
+.btn:hover{translate:-1px -1px;box-shadow:3px 4px 0 var(--drop)}.btn:active{translate:2px 3px;box-shadow:none}.btn:disabled{opacity:.6;cursor:default}.btn.go{background:var(--pop)}
+select,.txt{min-height:36px;background:var(--soft);color:var(--txt);border:2px solid var(--line);border-radius:11px;padding:5px 10px;max-width:100%;min-width:0}select{cursor:pointer}option{background:var(--base);color:var(--txt)}.txt{width:100%}::placeholder{color:var(--txt);opacity:.75}
+input[type=range]{appearance:none;width:100%;height:30px;background:none;cursor:pointer;--f:0%}
+input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:9px;border:2px solid var(--line);background:linear-gradient(90deg,var(--pop) var(--f),var(--soft) var(--f))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:25px;margin-top:-8px;border-radius:8px;background:#fff;border:2.5px solid var(--ink);box-shadow:1px 2px 0 var(--drop)}input[type=range]:active::-webkit-slider-thumb{rotate:-8deg}
+input[type=checkbox]{appearance:none;width:50px;height:28px;border-radius:20px;border:2.5px solid var(--line);background:var(--soft);position:relative;cursor:pointer;flex:none}
+input[type=checkbox]:after{content:"";position:absolute;left:1px;top:1px;width:21px;height:21px;border-radius:50%;border:2px solid var(--ink);background:radial-gradient(circle at 34% 38%,#b9c4ea 0 3px,transparent 4px),radial-gradient(circle at 66% 66%,#b9c4ea 0 2px,transparent 3px),#fff;transition:left .25s cubic-bezier(.3,1.5,.6,1),rotate .25s}
+input[type=checkbox]:checked{background:var(--pop)}input[type=checkbox]:checked:after{left:23px;rotate:300deg}
+input[type=color]{width:44px;height:34px;border:2px solid var(--line);border-radius:10px;background:none;padding:2px;cursor:pointer}
+
+/* the sky and the little planet */
+#sky{position:absolute;inset:0 0 auto;height:var(--skyH,220px);overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2))}
+#sky>*{position:absolute}#sky canvas{inset:0;width:100%;height:100%}
+#stars{inset:0;opacity:calc(1 - var(--day));background:radial-gradient(circle,#fff 1.3px,transparent 1.9px) 0 0/170px 130px,radial-gradient(circle,#cfe0ff 1px,transparent 1.5px) 60px 44px/110px 90px}
+.cloud{width:130px;height:36px;border-radius:40px;background:#fff;opacity:calc(var(--day)*.9);translate:0 calc((1 - var(--day))*50px)}.cloud:after{content:"";position:absolute;left:30px;top:-22px;width:56px;height:52px;border-radius:50%;background:inherit}
+#world{left:50%;top:var(--planet,110px);width:2200px;height:2200px;margin-left:-1100px;will-change:transform}
+#land{position:absolute;inset:0;border-radius:50%;border:3px solid var(--line);background:linear-gradient(#eef4ff 50%,var(--ground) 50%)}#world svg{position:absolute;left:50%;top:50%;overflow:visible}
+.orb{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;border:3px solid var(--line)}
+#moon{transform:rotate(7deg) translateY(-1160px);background:radial-gradient(circle at 30% 34%,#c9d4f5 0 8px,transparent 9px),radial-gradient(circle at 64% 60%,#c9d4f5 0 11px,transparent 12px),radial-gradient(circle at 62% 24%,#c9d4f5 0 5px,transparent 6px),#f6f8ff;box-shadow:0 0 46px #b9ccff88}#suno{transform:rotate(187deg) translateY(-1160px);background:#ffdc6b;box-shadow:0 0 0 10px #ffdc6b55,0 0 0 22px #ffdc6b30}
+
+/* the moon you roll into a sun */
+#roll{position:relative;display:block;flex:none;width:146px;height:56px;border-radius:32px;border:3px solid var(--line);background:linear-gradient(90deg,var(--sky1),var(--sky2));box-shadow:3px 4px 0 var(--drop);touch-action:none;padding:0;cursor:grab}#roll:active{cursor:grabbing}
+#ball{position:absolute;top:3px;left:4px;will-change:transform;width:44px;height:44px;border-radius:50%;border:2.5px solid var(--ink);background:color-mix(in srgb,#ffd65c var(--mix),#f6f8ff)}
+#ball i{position:absolute;border-radius:50%;background:#c3cff2;opacity:calc(1 - var(--day))}#ball b{position:absolute;inset:0;text-align:center;opacity:var(--day);color:var(--ink);font:400 11px/38px Mochiy,Zen,sans-serif}
+#roll span{position:absolute;top:50%;translate:0 -50%;font-weight:700;font-size:13px}#roll .n{right:16px;opacity:calc(1 - var(--day)*2)}#roll .y{left:18px;opacity:calc(var(--day)*2 - 1);color:var(--d-ink)}
+.seasons{display:grid;gap:5px}.seasons button{min-height:27px;border:2px solid var(--drop);border-radius:9px;background:var(--card);color:var(--txt);padding:0 9px;font-weight:700;font-size:12.5px;cursor:pointer}.seasons [aria-pressed=true]{background:var(--pop);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
