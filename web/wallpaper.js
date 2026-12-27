@@ -120,7 +120,8 @@ stats({ cpu:12, ram:48, bat:100 });
 
 /* ---------- parallax: glides to the mouse, then stops working completely ---------- */
 const viz = new Visualizer($('#viz')); viz.ready = () => { music(0); next(); };
-const glass = new Glass($('#glass'));
+const glass = new Glass($('#glass')), ripple = new Ripple($('#ripple'));
+const touch = (x, y) => { if (glass.on && S.glass.wipe) glass.wipe(x, y); if (ripple.on) ripple.move(x, y); next(); };
 let mx = 0, my = 0, px = 0, py = 0;
 function parallax(){
   const k = S.parallax / 100, W = innerWidth * .022 * k, H = innerHeight * .018 * k;
@@ -132,41 +133,47 @@ function applyChar(){ const c = S.char, e = $('#char'), i = $('#char img'); e.st
 /* ---------- frame loop: sleeps whenever nothing needs drawing ---------- */
 let loopId = 0, clockT = 40, prev = 0;
 function frame(now){
-  loopId = 0; if (now - prev < 1000 / G.fps - 3) return next();
+  loopId = 0; if (now - prev < 1000 / rate() - 3) return next();
   const dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; clockT += dt; if (clockT > 7200) clockT = 40;
   const moving = Math.abs(mx - px) + Math.abs(my - py) > .002; if (moving){ const e = 1 - Math.exp(-dt * 5); px += (mx - px) * e; py += (my - py) * e; parallax(); }
-  if (weather.active || glass.on) drawFx(); music(dt); if (running && (weather.active || moving || glass.busy() || viz.busy())) next();
+  if (weather.active || glass.on) drawFx(); if (ripple.on) ripple.draw(dt, S.type === 'scene' ? [-px * .0055 * S.parallax / 100, py * .0045 * S.parallax / 100] : [0, 0]); music(dt); if (running && (weather.active || moving || glass.busy() || ripple.busy() || viz.busy())) next();
 }
 function music(dt){ if (S.np.on){ if (!S.viz.on){ viz.step(dt); viz.dirty = false; } if (viz.moving || dt === 0) Desk.wave(); } if (!S.viz.on) return; viz.draw(dt); const p = (viz.beat * S.viz.pulse / 100 * .8).toFixed(3); if (p !== music.p) $('#pulse').style.opacity = music.p = p; }
+const rate = () => ripple.busy() && G.fps >= 30 ? 60 : G.fps;   // water needs to look smooth, but only for a moment
 function drawFx(){ weather.draw(clockT); if (glass.on) glass.draw(clockT); }
-// Everything behind the glass, drawn small: the glass blurs and bends it.
-const back = document.createElement('canvas'), base = document.createElement('canvas'); let baseId = '';
-const moves = () => S.type === 'video' || !!gif;
-function behind(){
-  const W = moves() ? 640 : 960, H = Math.max(2, Math.round(W * innerHeight / innerWidth)), id = [W, H, painted, vsrc, !!photo, JSON.stringify([S.fit, S.zoom, S.posX, S.posY, S.bright, S.contrast, S.sat, S.hue, S.dim, S.char]), $('#char img').complete].join();
-  const paint = c => {
-    c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#0a0f1c'; g.fillRect(0, 0, W, H); g.filter = `brightness(${S.bright}%) contrast(${S.contrast}%) saturate(${S.sat}%) hue-rotate(${S.hue}deg)`;
+// The wallpaper as one flat picture: background, character and dimming, without weather or widgets.
+function paintBack(c, W, H, blur = 0){
+    c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#0a0f1c'; g.fillRect(0, 0, W, H); g.filter = `brightness(${S.bright}%) contrast(${S.contrast}%) saturate(${S.sat}%) hue-rotate(${S.hue}deg)` + (blur ? ` blur(${blur}px)` : '');
     const src = S.type === 'scene' ? null : gif ? gif.frame : photo ? shrink(photo) : vids[cur], layer = i => g.drawImage(layers[i], -W * .03, -H * .03, W * 1.06, H * 1.06);
     if (S.type === 'scene'){ layer(0); layer(1); } else if (src){ const w = src.videoWidth || src.displayWidth || src.width, h = src.videoHeight || src.displayHeight || src.height; if (w){ let kx = W / w, ky = H / h; if (S.fit !== 'fill') kx = ky = Math[S.fit === 'contain' ? 'min' : 'max'](kx, ky); kx *= S.zoom / 100; ky *= S.zoom / 100; g.drawImage(src, (W - w * kx) * S.posX / 100, (H - h * ky) * S.posY / 100, w * kx, h * ky); } }
     g.filter = 'none'; const ch = $('#char img'); if (S.char.on && S.char.path && ch.complete && ch.naturalWidth){ const h = H * S.char.size / 100, w = h * ch.naturalWidth / ch.naturalHeight; g.drawImage(ch, W * S.char.x / 100 - w / 2, H * S.char.y / 100 - h / 2, w, h); }
-    if (S.type === 'scene') layer(2); if (S.dim){ g.fillStyle = `rgba(0,0,0,${S.dim / 100})`; g.fillRect(0, 0, W, H); } };
+    if (S.type === 'scene') layer(2); if (S.dim){ g.fillStyle = `rgba(0,0,0,${S.dim / 100})`; g.fillRect(0, 0, W, H); }
+}
+let wet = null;                                          // sharper copy for the ripples, made only when they start
+function wetBack(have){ const W = Math.min(moves() ? 1280 : 2560, Math.round(innerWidth * devicePixelRatio)), H = Math.max(2, Math.round(W * innerHeight / innerWidth)), id = backId(W, H); if (!moves() && have === id) return null; wet = wet || document.createElement('canvas'); paintBack(wet, W, H, S.blur / 5 * W / innerWidth); return { canvas:wet, id }; }
+// Everything behind the glass, drawn small: the glass blurs and bends it.
+const back = document.createElement('canvas'), base = document.createElement('canvas'); let baseId = '';
+const moves = () => S.type === 'video' || !!gif;
+const backId = (W, H) => [W, H, painted, vsrc, !!photo, JSON.stringify([S.fit, S.zoom, S.posX, S.posY, S.bright, S.contrast, S.sat, S.hue, S.blur, S.dim, S.char]), $('#char img').complete].join();
+function behind(){
+  const W = moves() ? 640 : 960, H = Math.max(2, Math.round(W * innerHeight / innerWidth)), id = backId(W, H), paint = c => paintBack(c, W, H);
   if (moves()){ paint(back); baseId = ''; } else { if (id !== baseId){ baseId = id; paint(base); behind.fresh = true; } if (!behind.fresh && !weather.active) return null; behind.fresh = false; back.width = W; back.height = H; back.getContext('2d').drawImage(base, 0, 0); }
   if (weather.active) back.getContext('2d').drawImage($('#fx'), 0, 0, W, H);
   return back;
 }
-function next(){ if (!loopId && running) loopId = setTimeout(() => requestAnimationFrame(frame), Math.max(0, prev + 1000 / G.fps - 6 - performance.now())); }
-function resize(){ document.body.style.setProperty('--u', Math.min(innerHeight / 67.5, innerWidth / 90) + 'px'); const k = G.scale / 100 * (preview ? .8 : 1) * devicePixelRatio; weather.size(Math.max(2, Math.round(innerWidth * k)), Math.max(2, Math.round(innerHeight * k))); glass.size($('#fx').width, $('#fx').height); paintScene(); if (enh) render(); parallax(); drawFx(); }
+function next(){ if (!loopId && running) loopId = setTimeout(() => requestAnimationFrame(frame), Math.max(0, prev + 1000 / rate() - 6 - performance.now())); }
+function resize(){ document.body.style.setProperty('--u', Math.min(innerHeight / 67.5, innerWidth / 90) + 'px'); const k = G.scale / 100 * (preview ? .8 : 1) * devicePixelRatio; weather.size(Math.max(2, Math.round(innerWidth * k)), Math.max(2, Math.round(innerHeight * k))); glass.size($('#fx').width, $('#fx').height); { const q = Math.min(1, 1920 / Math.max(innerWidth, innerHeight) / devicePixelRatio) * devicePixelRatio; ripple.size(Math.max(2, Math.round(innerWidth * q)), Math.max(2, Math.round(innerHeight * q))); } paintScene(); if (enh) render(); parallax(); drawFx(); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 120); });
 
 let hidden = false;                                      // stream mode hides every widget, clock included
-function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); Desk.set(cfg); G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
-function run(on){ running = on; document.body.classList.toggle('still', !on); if (on){ prev = performance.now(); const v = vids[cur]; if (v) play(v); tick(); next(); } else vids.forEach(v => v.pause()); if (gif) gif.run(on); widgets(); }
+function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); Desk.set(cfg); G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); ripple.set({ ...S.ripple, on:S.ripple.on && !glass.on }, wetBack); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
+function run(on){ running = on; if (!on) ripple.still(); document.body.classList.toggle('still', !on); if (on){ prev = performance.now(); const v = vids[cur]; if (v) play(v); tick(); next(); } else vids.forEach(v => v.pause()); if (gif) gif.run(on); widgets(); }
 let waiting = null;
 function change(m){ hidden = !!m.stream;                                      // timed changes fade; your own edits show at once
   if (waiting){ waiting = m; return; } if (!m.fade || !running) return apply(m.config, m.key);
   waiting = m; $('#veil').style.opacity = 1; setTimeout(() => { const w = waiting; waiting = null; apply(w.config, w.key); setTimeout(() => $('#veil').style.opacity = 0, 250); }, 600);
 }
-function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && glass.on && S.glass.wipe){ glass.wipe((m.x + 1) / 2, (m.y + 1) / 2); next(); } if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'np') Desk.song(m); if (m.t === 'songs') Desk.songs(m); if (m.t === 'loved') Desk.loved(m.on); if (m.t === 'focus') Desk.focus(m); if (m.t === 'click') Desk.press(m.x, m.y); if (m.t === 'mouse') Desk.hover(m.h ? Desk.at((m.x + 1) / 2, (m.y + 1) / 2) : null);
+function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && running) touch((m.x + 1) / 2, (m.y + 1) / 2); if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'np') Desk.song(m); if (m.t === 'songs') Desk.songs(m); if (m.t === 'loved') Desk.loved(m.on); if (m.t === 'focus') Desk.focus(m); if (m.t === 'click') Desk.press(m.x, m.y); if (m.t === 'mouse') Desk.hover(m.h ? Desk.at((m.x + 1) / 2, (m.y + 1) / 2) : null);
   if (m.t === 'own') own(m); if (m.t === 'audio' && (S.viz.on || S.np.on) && running){ viz.hear(m.b); viz.moving = true; next(); } if (m.t === 'compare'){ compare = m.on; render(); } if (m.t === 'seek' && vids[cur]) { vids[cur].currentTime = m.at; } }
 if (host && !preview) host.addEventListener('message', e => onMsg(typeof e.data === 'string' ? JSON.parse(e.data) : e.data));
 
@@ -178,6 +185,6 @@ if (preview){
     const mv = q => { let x = ox + (q.clientX - sx) / innerWidth * 100, y = oy + (q.clientY - sy) / innerHeight * 100; if (Math.abs(x - 50) < 1.2) x = 50; o.x = Math.round(Math.max(0, Math.min(100, x)) * 10) / 10; o.y = Math.round(Math.max(0, Math.min(100, y)) * 10) / 10; el.style.left = o.x + '%'; el.style.top = o.y + '%'; };
     el.onpointermove = mv; el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; el.classList.remove('drag'); if (id !== 'char') widgets(); parent.postMessage({ t:'moved', id, x:o.x, y:o.y }, '*'); };
   });
-  addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; if (glass.on && S.glass.wipe) glass.wipe(e.clientX / innerWidth, e.clientY / innerHeight); if (S.parallax || glass.on) next(); }); parent.postMessage({ t:'ready' }, '*');
+  addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; touch(e.clientX / innerWidth, e.clientY / innerHeight); }); parent.postMessage({ t:'ready' }, '*');
 }
 Desk.build(); apply({}, key); toHost({ t:'ready' });

@@ -361,8 +361,8 @@ namespace LunarWall
             }
             catch (Exception e) { Log.Write(e.Message); }
         }
-        /// <summary>True when moving the mouse over this screen's empty desktop should wipe the glass.</summary>
-        public bool Wipes { get { if (!Running) return false; var s = Store.SceneFor(Key); if (!s.ContainsKey("glass")) return false; var g = Store.Child(s, "glass"); return Store.Get(g, "on", false) && Store.Get(g, "wipe", true); } }
+        /// <summary>True when moving the mouse over this screen's empty desktop should wipe the glass or touch the water.</summary>
+        public bool Wipes { get { if (!Running) return false; var s = Store.SceneFor(Key); if (s.ContainsKey("ripple") && Store.Get(Store.Child(s, "ripple"), "on", false)) return true; if (!s.ContainsKey("glass")) return false; var g = Store.Child(s, "glass"); return Store.Get(g, "on", false) && Store.Get(g, "wipe", true); } }
         bool Shows(string widget) { if (!Running || App.HideWidgets) return false; var s = Store.SceneFor(Key); return s.ContainsKey(widget) && Store.Get(Store.Child(s, widget), "on", false); }
         /// <summary>True when this screen has a widget with buttons on it.</summary>
         public bool Clicks { get { return Shows("np") || Shows("todo") || Shows("focus") || Shows("apps") || Shows("songs"); } }
@@ -691,7 +691,7 @@ namespace LunarWall
 
         // ---- tray menu ----
         static readonly string[][] Scenes = { new[] { "pier", "Sunset Pier", "mist:20" }, new[] { "peaks", "Snowy Peaks", "snow:30,mist:20" } };
-        static readonly string[][] Kinds = { new[] { "sun", "Sunny" }, new[] { "mist", "Mist" }, new[] { "fog", "Fog" }, new[] { "rain", "Rain" }, new[] { "storm", "Lightning" }, new[] { "snow", "Snow" }, new[] { "petals", "Sakura petals" } };
+        static readonly string[][] Kinds = { new[] { "sun", "Sunny" }, new[] { "mist", "Mist" }, new[] { "fog", "Fog" }, new[] { "rain", "Rain" }, new[] { "storm", "Lightning" }, new[] { "snow", "Snow" }, new[] { "petals", "Sakura petals" }, new[] { "leaves", "Autumn leaves" } };
         static Dictionary<string, object> Weather(string spec) { var d = Kinds.ToDictionary(k => k[0], k => (object)0); foreach (var p in spec.Split(',')) if (p != "") d[p.Split(':')[0]] = int.Parse(p.Split(':')[1]); return d; }
         static ToolStripMenuItem Item(string text, bool on, Action act) { var i = new ToolStripMenuItem(text) { Checked = on }; i.Click += delegate { try { act(); } catch (Exception e) { Log.Write(e); } }; return i; }
         /// <summary>What a quick change applies to: the shared look, or only the screen chosen in the menu.</summary>

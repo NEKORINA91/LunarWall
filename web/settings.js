@@ -52,6 +52,10 @@ function trim(){
   [[a, true], [b, false]].forEach(([h, first]) => { h.onpointerdown = e => { h.setPointerCapture(e.pointerId); h.onpointermove = q => { const r = bar.getBoundingClientRect(); set(first, (q.clientX - r.left) / r.width * dur); }; h.onpointerup = h.onpointercancel = () => h.onpointermove = null; }; h.onkeydown = e => { const d = { ArrowLeft:-.1, ArrowRight:.1 }[e.key]; if (d) set(first, (first ? S.trimStart : end()) + d); }; });
   paint(); return [bar, tt];
 }
+function ripplePart(){
+  const r = () => S.ripple, on = toggle('Water ripples', () => S.ripple.on, v => { S.ripple.on = v; save(); draw(); }, 'Move over the empty desktop to touch the water. Try it in the preview.');
+  return sec('Water', on, ...(S.ripple.on ? [range('Strength', r, 'power', 10, 100), range('Keeps moving', r, 'last', 0, 100)] : []), ...(S.ripple.on && S.glass.on ? [el('p', { className:'note', textContent:'The water rests while Foggy window is on.' })] : []));
+}
 function glassPart(){
   const g = () => S.glass, on = toggle('Foggy window', () => S.glass.on, v => { S.glass.on = v; save(); draw(); }, 'Puts wet, fogged glass in front of the wallpaper'); if (!S.glass.on) return sec('Glass', on);
   return sec('Glass', on, range('Fog on glass', g, 'fog', 0, 100), range('Moisture', g, 'drops', 0, 100), toggle('Wipe with the mouse', () => S.glass.wipe, v => { S.glass.wipe = v; save(); draw(); }, 'Move over the empty desktop to clear it. Try it in the preview.'), ...(S.glass.wipe ? [range('Fogs up again in', g, 'refog', 5, 300, ' s', 5)] : []));
@@ -126,7 +130,7 @@ const TABS = {
     if (S.type !== 'scene' && S[S.type]) k.unshift(enhance());
     k.push(sec('Colors', range('Brightness', o, 'bright', 30, 170), range('Contrast', o, 'contrast', 50, 150), range('Saturation', o, 'sat', 0, 200), range('Tint', o, 'hue', -180, 180, '°'), range('Blur', o, 'blur', 0, 100), range('Darken', o, 'dim', 0, 80), btn('Reset colors', () => { ['bright','contrast','sat','hue','blur','dim'].forEach(x => S[x] = DEFAULT_SCENE[x]); save(); draw(); })));
     return k; },
-  Weather(){ const w = () => S.weather; return [ sec('Sky', range('Sunlight', w, 'sun', 0, 100), range('Mist', w, 'mist', 0, 100), range('Fog', w, 'fog', 0, 100)), sec('Falling', range('Rain', w, 'rain', 0, 100), range('Lightning', w, 'storm', 0, 100), range('Snow', w, 'snow', 0, 100), range('Sakura petals', w, 'petals', 0, 100), el('p', { className:'note', textContent:'Lightning needs some rain.' })), sec('Movement', range('Wind', () => S, 'wind', 0, 100), range('Follow mouse', () => S, 'parallax', 0, 100)), glassPart(), sec('Reset', btn('Clear all weather', () => { S.weather = { ...NO_WEATHER }; save(); draw(); })) ]; },
+  Weather(){ const w = () => S.weather; return [ sec('Sky', range('Sunlight', w, 'sun', 0, 100), range('Mist', w, 'mist', 0, 100), range('Fog', w, 'fog', 0, 100)), sec('Falling', range('Rain', w, 'rain', 0, 100), range('Lightning', w, 'storm', 0, 100), range('Snow', w, 'snow', 0, 100), range('Sakura petals', w, 'petals', 0, 100), range('Autumn leaves', w, 'leaves', 0, 100), el('p', { className:'note', textContent:'Lightning needs some rain.' })), sec('Movement', range('Wind', () => S, 'wind', 0, 100), range('Follow mouse', () => S, 'parallax', 0, 100)), ripplePart(), glassPart(), sec('Reset', btn('Clear all weather', () => { S.weather = { ...NO_WEATHER }; save(); draw(); })) ]; },
   Widgets(){
     const fonts = [...Object.entries(FONTS).map(([k, v]) => [k, v[1]]), ...pcFonts.map(n => ['pc:' + n, n + ' (on this PC)'])], W = (title, k, ...more) => { const o = () => S[k]; const on = toggle('Show', () => o().on, v => { o().on = v; save(); draw(); }); return sec(title, on, ...(o().on ? more : [])); };
     const c = () => S.clock, d = () => S.calendar, s = () => S.stats, h = () => S.char, T = (l, o, k) => toggle(l, () => o()[k], v => { o()[k] = v; save(); });

@@ -19,7 +19,7 @@ class Weather {
   }
   set(w, wind){
     this.w = w; this.wind = wind; const gl = this.gl; if (!gl || this.lost) return;
-    const on = ['fog','mist','rain','storm','snow','petals','sun'].filter(k => w[k] > 0 && !(k === 'storm' && !w.rain)); const key = on.join();
+    const on = ['fog','mist','rain','storm','snow','petals','leaves','sun'].filter(k => w[k] > 0 && !(k === 'storm' && !w.rain)); const key = on.join();
     if (key === this.key) return; this.key = key; this.active = on.length > 0;
     if (!this.active){ this.clear(); return; }
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
@@ -27,7 +27,7 @@ class Weather {
     const p = this.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, on.map(k => '#define ' + k.toUpperCase() + '\n').join('') + Weather.FS)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); gl.useProgram(p);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.u = n => gl.getUniformLocation(p, n); this.loc = {}; ['R','T','W','fog','mist','rain','storm','snow','petals','sun'].forEach(n => this.loc[n] = this.u(n));
+    this.u = n => gl.getUniformLocation(p, n); this.loc = {}; ['R','T','W','fog','mist','rain','storm','snow','petals','leaves','sun'].forEach(n => this.loc[n] = this.u(n));
   }
   clear(){ const gl = this.gl; if (gl){ gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
   size(w, h){ if (this.cv.width !== w || this.cv.height !== h){ this.cv.width = w; this.cv.height = h; } }
@@ -39,7 +39,7 @@ class Weather {
   }
 }
 Weather.FS = `
-precision highp float; uniform vec2 R; uniform float T,W,fog,mist,rain,storm,snow,petals,sun; uniform sampler2D N;
+precision highp float; uniform vec2 R; uniform float T,W,fog,mist,rain,storm,snow,petals,leaves,sun; uniform sampler2D N;
 float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n(vec2 p){ return texture2D(N,p).r; }
 vec4 o=vec4(0.);
@@ -81,6 +81,16 @@ void main(){
     vec2 id=floor(q),g=fract(q)-.5; float k=h1(id+f*9.); g-=(vec2(h1(id+2.3),h1(id+8.9))-.5)*.55; float a=k*6.28+T*(.5+k)*(k>.5?1.:-1.); g=mat2(cos(a),-sin(a),sin(a),cos(a))*g;
     float tw=.35+.65*abs(sin(T*(.7+k)+k*30.)); g.y/=tw; float sz=.06+.05*k; vec2 e=g/sz; e.x*=1.+.35*e.y; float notch=smoothstep(.0,.35,length((e-vec2(0.,1.05))*vec2(1.6,1.)));
     float d=smoothstep(1.,1.-(i==0?.6:.16)-px*s/sz,length(e*vec2(1.35,1.)))*notch; over(mix(vec3(1.,.66,.78),vec3(1.,.9,.94),clamp(.5+e.y*.5,0.,1.)),step(1.-petals*.75,h1(id+17.))*d*(i==0?.6:.95-f*.1)); }
+#endif
+#ifdef LEAVES
+  for(int i=0;i<5;i++){ float f=float(i); float s=2.7+f*1.7; vec2 q=p*s; q.y+=T*(.062+.011*f)*s; q.x+=-T*(.02+W*.17)*s+sin(T*.62+f*2.3+uv.y*5.)*.36; q+=f*6.41;
+    vec2 id=floor(q),g=fract(q)-.5; float k=h1(id+f*11.),k2=h1(id+4.4); g-=(vec2(h1(id+5.3),h1(id+1.9))-.5)*.42; float a=k*6.28+sin(T*(.7+k2)+k*20.)*1.1+T*.16*(k2-.5); g=mat2(cos(a),-sin(a),sin(a),cos(a))*g;
+    float tw=.42+.58*abs(cos(T*(.5+k2*.6)+k*30.)); g.x/=tw; float sz=.095+.05*k2; vec2 e=g/sz; float d,v; float aa=(i==0?.34:.05)+px*s/sz*1.5;
+    if(k2>.52){ float an=atan(e.x,e.y+.12),r=length(e+vec2(0.,.12)); float L=.50+.40*pow(abs(cos(an*2.5)),1.5)+.07*cos(an*15.); L*=mix(1.,.62,smoothstep(1.9,3.1,abs(an))); d=smoothstep(L+aa,L-aa,r); v=smoothstep(.10,.0,abs(sin(an*2.5))*r)*step(r,L*.86); }
+    else { float w=.44*sin(clamp((e.y+1.)*.5,0.,1.)*3.1416)*(1.+.06*sin(e.y*34.)); d=smoothstep(w+aa,w-aa,abs(e.x))*step(abs(e.y),1.); v=max(smoothstep(.05,.0,abs(e.x)),smoothstep(.09,.0,abs(fract((e.y-abs(e.x)*.9)*3.2)-.5)*.3)*.55); }
+    d=max(d,smoothstep(.055+aa*.6,.0,abs(e.x-e.y*.05))*step(-1.5,e.y)*step(e.y,-.55));
+    vec3 c=k<.3?vec3(.80,.24,.10):k<.6?vec3(.93,.48,.12):k<.82?vec3(.95,.70,.20):vec3(.60,.31,.15); c*=.84+.26*tw+.14*e.y; c=mix(c,c*.64,v*(i==0?.3:.75));
+    over(clamp(c,0.,1.),step(1.-leaves*.7,h1(id+23.))*d*(i==0?.62:.97-f*.07)); }
 #endif
   gl_FragColor=o;
 }`;

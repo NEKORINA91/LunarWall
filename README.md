@@ -13,7 +13,8 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 - Saved wallpapers, and automatic changes on a timer or at set times of day
 
 **Weather and effects**
-- Sun, mist, fog, rain, lightning, snow, petals and wind, in any mix
+- Sun, mist, fog, rain, lightning, snow, sakura petals, autumn leaves and wind, in any mix
+- Water ripples that follow your mouse
 - A foggy window with water drops that you can wipe with the mouse
 - A music visualizer that moves with your PC's sound, with room for your own PNG
 

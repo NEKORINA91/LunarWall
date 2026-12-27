@@ -7,7 +7,7 @@ const Tour = (() => {
     { at:'#shelf', title:'Pick a wallpaper', text:'Choose a photo, or use Add to bring in your own video, photo or GIF.' },
     { at:'#kept', title:'Keep the ones you like', text:'Save this look keeps the wallpaper with its weather and widgets. Your own videos and photos are kept here by themselves.' },
     { at:'aside', tab:'Picture', title:'Change the picture', text:'Adjust the colors here. With your own files you can also trim, crop and enhance.' },
-    { at:'aside', tab:'Weather', title:'Add weather', text:'Mix rain, snow, fog and petals over any wallpaper. Try Foggy window: you can wipe the glass with your mouse.' },
+    { at:'aside', tab:'Weather', title:'Add weather', text:'Mix rain, snow, petals and autumn leaves over any wallpaper. Try Water ripples and Foggy window with your mouse.' },
     { at:'aside', tab:'Widgets', title:'Clock and calendar', text:'Turn widgets on or off, and change their colors, fonts and size.' },
     { at:'aside', tab:'Music', title:'Music', text:'Turn on the song card, keep songs you love with the heart, or add a visualizer that moves with your music.' },
     { at:'aside', tab:'Desk', title:'Things you can click', text:'A to-do list, a focus timer and shortcuts to your games and apps. They work right on the desktop.' },

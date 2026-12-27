@@ -7,7 +7,7 @@ const SCENES = [
 const known = id => SCENES.some(x => x.id === id) ? id : id === 'sunny' || id === 'snow' ? 'peaks' : 'pier';   // the painted scenes from 0.6 are gone
 function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const NO_WEATHER = { fog:0, mist:0, rain:0, storm:0, snow:0, petals:0, sun:0 };
+const NO_WEATHER = { fog:0, mist:0, rain:0, storm:0, snow:0, petals:0, leaves:0, sun:0 };
 const FONTS = {
   mincho:['Mincho','Mincho'], zen:['Zen','Zen Gothic'], chakra:['Chakra','Techno'],
   unica:['Unica','Tall'], nunito:['Nunito','Rounded'],
@@ -39,6 +39,7 @@ const DEFAULT_SCENE = {
   weather:{ ...NO_WEATHER, mist:20 }, wind:30, parallax:35,
   viz:{ on:false, style:'ring', x:50, y:50, size:100, power:50, pulse:40, pic:'', picSize:100, picRound:false, font:'zen', color:'auto', accent:'auto', glow:30, opacity:90 },
   glass:{ on:false, fog:65, drops:45, wipe:true, refog:40 },
+  ripple:{ on:false, power:50, last:50 },   // water rings that follow the mouse
   enh:{ on:false, sharp:50, clarity:30, clean:25, vivid:20 },
   char:{ on:false, path:'', x:75, y:58, size:80, sway:30 },
   clock:{ on:true, x:50, y:16, size:100, font:'mincho', color:'auto', h24:true, seconds:false, date:true, glow:40, opacity:100 },
