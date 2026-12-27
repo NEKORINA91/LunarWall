@@ -2,7 +2,7 @@
 ; GitHub builds this for you: see .github/workflows/release.yml
 
 #ifndef AppVersion
-  #define AppVersion "0.7.0"
+  #define AppVersion "0.8.0"
 #endif
 
 [Setup]
@@ -88,7 +88,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    if SuppressibleMsgBox('Delete your Lunar Wall settings too, including saved wallpapers and your to-do list?' + #13#10 + #13#10 +
+    if SuppressibleMsgBox('Delete your Lunar Wall settings too, including saved wallpapers, songs and your to-do list?' + #13#10 + #13#10 +
         'Your own videos and pictures are never deleted.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\LunarWall'), True, True, True);
 end;

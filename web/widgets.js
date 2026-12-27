@@ -2,7 +2,7 @@
 // Text from songs, tasks and file names is always set with textContent, never as HTML.
 const Desk = (() => {
   const q = (sel, el) => el.querySelector(sel), make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const SVG = { play:'M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8A1 1 0 0 0 8 5.200z', pause:'M7 5h3.600v14H7zM13.400 5H17v14h-3.600z', next:'M4 6.300v11.400a.8.8 0 0 0 1.250.660L12 13.500v4.200a.8.8 0 0 0 1.250.660l8-5.700a.8.8 0 0 0 0-1.320l-8-5.700A.8.8 0 0 0 12 6.300v4.200L5.250 5.640A.8.8 0 0 0 4 6.300z', skip:'M6 5.500v13a1 1 0 0 0 1.550.830L16 13.500V19h2.500V5H16v5.500L7.550 4.670A1 1 0 0 0 6 5.500z', reset:'M12 5V2L7 6.500 12 11V8a5 5 0 1 1-5 5H4.500A7.500 7.500 0 1 0 12 5z', plus:'M10.800 5h2.400v5.800H19v2.400h-5.800V19h-2.400v-5.800H5v-2.400h5.800z' };
+  const SVG = { heart:'M12 20.300 4.200 12.700a4.900 4.900 0 0 1 0-7 4.900 4.900 0 0 1 6.950 0l.85.86.85-.86a4.900 4.900 0 0 1 6.950 0 4.900 4.900 0 0 1 0 7z', play:'M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8A1 1 0 0 0 8 5.200z', pause:'M7 5h3.600v14H7zM13.400 5H17v14h-3.600z', next:'M4 6.300v11.400a.8.8 0 0 0 1.250.660L12 13.500v4.200a.8.8 0 0 0 1.250.660l8-5.700a.8.8 0 0 0 0-1.320l-8-5.700A.8.8 0 0 0 12 6.300v4.200L5.250 5.640A.8.8 0 0 0 4 6.300z', skip:'M6 5.500v13a1 1 0 0 0 1.550.830L16 13.500V19h2.500V5H16v5.500L7.550 4.670A1 1 0 0 0 6 5.500z', reset:'M12 5V2L7 6.500 12 11V8a5 5 0 1 1-5 5H4.500A7.500 7.500 0 1 0 12 5z', plus:'M10.800 5h2.400v5.800H19v2.400h-5.800V19h-2.400v-5.800H5v-2.400h5.800z' };
   const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', SVG[n]); s.append(p); return s; };
   const button = (act, n, label, cls = '') => { const b = make('button', 'b ' + cls); b.dataset.act = act; b.ariaLabel = label; b.append(icon(n)); return b; };
   const mmss = s => { s = Math.max(0, Math.floor(s)); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, z = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${z}` : `${m}:${z}`; };
@@ -11,14 +11,14 @@ const Desk = (() => {
   /* ---- now playing ---- */
   function buildSong(el){
     const p = make('div', 'panel npc'), art = make('div', 'art'), body = make('div', 'npb'), by = make('div', 'by'), bar = make('div', 'bar'), tm = make('div', 'tm'), ctl = make('div', 'ctl');
-    art.append(make('i')); by.append(make('i'), make('span')); bar.dataset.act = 'seek'; bar.append(make('i'), make('b')); tm.append(make('span'), make('span')); ctl.append(button('prev', 'next', 'Previous', 'back'), button('play', 'play', 'Play or pause', 'main'), button('next', 'next', 'Next'));
+    art.append(make('i')); by.append(make('i'), make('span')); bar.dataset.act = 'seek'; bar.append(make('i'), make('b')); tm.append(make('span'), make('span')); ctl.append(button('heart', 'heart', 'Keep this song', 'hrt'), button('prev', 'next', 'Previous', 'back'), button('play', 'play', 'Play or pause', 'main'), button('next', 'next', 'Next'), make('span', 'bal'));
     body.append(make('div', 'ttl'), by, make('canvas', 'wv'), bar, tm, ctl); p.append(art, body); el.append(p);
   }
   const where = () => song.end ? Math.min(song.end, song.pos + (song.state === 'playing' ? (performance.now() - songAt) / 1000 : 0)) : 0;
   function setSong(m){
     const fresh = m.title !== song.title || m.artist !== song.artist; song = m; songAt = performance.now(); const el = $('#np'), none = m.state === 'none' || m.state === 'error';
     q('.ttl', el).textContent = none ? 'Nothing playing' : m.title || 'Unknown title'; q('.by span', el).textContent = m.state === 'error' ? "Windows didn't share it" : none ? 'Play something to begin' : [m.artist, m.source].filter(Boolean).join(' · '); el.classList.toggle('live', m.state === 'playing'); el.classList.toggle('timed', !!m.end);
-    const b = q('.ctl .main', el); b.replaceChildren(icon(m.state === 'playing' ? 'pause' : 'play'));
+    loved(!!m.loved); const b = q('.ctl .main', el); b.replaceChildren(icon(m.state === 'playing' ? 'pause' : 'play'));
     const a = q('.art', el); if (a.dataset.k !== (m.art || '')){ a.dataset.k = m.art || ''; a.style.backgroundImage = m.art ? `url("${m.art}")` : ''; a.classList.toggle('cover', !!m.art); arts = null; if (m.art) pickColors(m.art); else tint(); }
     if (fresh || !shape.length){ let h = 7; for (const c of (m.title || '') + (m.artist || '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const r = rng(h); let v = .5; shape = Array.from({ length:58 }, (_, i) => { v += (r() - .5) * .42; v = Math.max(.12, Math.min(1, v)); return v * (.62 + .38 * Math.sin(i * .33 + h % 7)); }); }
     songTick();
@@ -35,6 +35,18 @@ const Desk = (() => {
     if (!S.np.on) return; const el = $('#np'), c = q('.wv', el), k = Math.min(1.5, devicePixelRatio), W = Math.round(c.clientWidth * k), H = Math.round(c.clientHeight * k); if (!W || !H) return; if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
     const g = c.getContext('2d'), n = 58, w = W / n, css = getComputedStyle(el), done = song.end ? where() / song.end * n : song.state === 'playing' ? n : 0; g.clearRect(0, 0, W, H); const lit = g.createLinearGradient(0, 0, W, 0); lit.addColorStop(0, css.getPropertyValue('--n1')); lit.addColorStop(1, css.getPropertyValue('--n2'));
     for (const on of [false, true]){ g.fillStyle = on ? lit : css.getPropertyValue('--c'); g.globalAlpha = on ? 1 : .24; g.beginPath(); for (let i = 0; i < n; i++) if ((i < done) === on){ const live = viz.v[Math.min(47, i * 48 / n | 0)], h = Math.max(w * .6, (shape[i] || .3) * H * (song.state === 'playing' ? .42 + .58 * Math.min(1, live) : .3)); g.roundRect(i * w + w * .2, (H - h) / 2, w * .6, h, w * .3); } g.fill(); } g.globalAlpha = 1;
+  }
+
+  const loved = on => q('.hrt', $('#np')).classList.toggle('on', on);
+
+  /* ---- my songs ---- */
+  let tunes = { hot:[], hearts:[] };
+  function buildSongs(el){ el.append(make('div', 'panel sg')); }
+  function setSongs(m){
+    tunes = m; const p = q('.panel', $('#songs')); p.replaceChildren(); const row = s => { const r = make('div', 'sr'), i = make('i'), t = make('div'); if (s.loved) i.append(icon('heart')); else i.textContent = '♪'; t.append(make('span', '', s.name)); if (s.artist) t.append(make('em', '', s.artist)); r.dataset.act = 'song'; r.dataset.id = s.id; r.append(i, t); return r; };
+    const hot = m.hot.slice(0, 5), names = hot.map(s => s.name + s.artist), rest = m.hearts.filter(s => !names.includes(s.name + s.artist)).slice(0, 8 - hot.length);
+    if (hot.length) p.append(make('h4', '', 'Obsessed right now'), ...hot.map(row)); if (rest.length) p.append(make('h4', '', 'Songs you love'), ...rest.map(row));
+    if (!hot.length && !rest.length) p.append(make('h4', '', 'My songs'), make('p', 'no', 'Press the heart on a song,'), make('p', 'no', 'or Ctrl + Alt + F8, to keep it here.'));
   }
 
   /* ---- to-do ---- */
@@ -65,8 +77,8 @@ const Desk = (() => {
 
   let every = 0, hov = null;
   return {
-    build(){ buildSong($('#np')); buildTodo($('#todo')); buildFocus($('#focus')); buildApps($('#apps')); setSong(song); setFocus(foc); },
-    song:setSong, focus:setFocus, wave,
+    build(){ buildSong($('#np')); buildSongs($('#songs')); setSongs(tunes); buildTodo($('#todo')); buildFocus($('#focus')); buildApps($('#apps')); setSong(song); setFocus(foc); },
+    song:setSong, songs:setSongs, loved, focus:setFocus, wave,
     set(cfg){ if (S.todo.on) setTodo((cfg && cfg.todo) || []); if (S.apps.on) setApps((cfg && cfg.apps) || []); },
     refresh(){ tint(); songTick(); focusTick(); clearInterval(every); every = 0; if (running && (S.np.on || S.focus.on)) every = setInterval(() => { if (S.np.on && song.state === 'playing') songTick(); if (S.focus.on && foc.on) focusTick(); }, 1000); },
     at(x, y){ const e = document.elementFromPoint(x * innerWidth, y * innerHeight); return e && e.closest('[data-act]'); },

@@ -18,7 +18,7 @@ It is two parts. A small Windows program (`src/`) finds the layer between your w
 | A page being swapped for another | The web engine may only open the app's own two pages. Pop-ups and downloads are refused |
 | Unwanted access | Camera, microphone, location and all other web permissions are always denied |
 | A tampered settings file | Media must be on a local drive. Internet and network-share addresses are ignored |
-| The page misusing the Windows part | It accepts a short fixed list of messages, only from the app's own pages. It can only open the fixed links and documents on the About page |
+| The page misusing the Windows part | It accepts a short fixed list of messages, only from the app's own pages. It can only open the fixed links and documents on the About page, and a YouTube search for a song already in your lists, which it names by number |
 | A page opening programs | Shortcuts can only open files you picked yourself in Windows' file window. Pages can ask for a shortcut by its number, but can't supply or change its location |
 | Song titles or tasks containing code | They are always shown as plain text |
 | Crash reports | WebView2 is told not to send crash reports for this app to Microsoft |

@@ -16,11 +16,14 @@ namespace LunarWall
     class Media : IDisposable
     {
         const string Dotnet = ", System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089", Control = "Windows.Media.Control.GlobalSystemMediaTransportControlsSession";
-        readonly Action<object> onState; readonly AutoResetEvent wake = new AutoResetEvent(false); readonly Queue<KeyValuePair<string, double>> orders = new Queue<KeyValuePair<string, double>>(); volatile bool wanted, over, again;
+        readonly Action<Dictionary<string, object>> onState; readonly AutoResetEvent wake = new AutoResetEvent(false); readonly Queue<KeyValuePair<string, double>> orders = new Queue<KeyValuePair<string, double>>(); volatile bool wanted, watching, once, over, again;
         Type managerType, sessionType, propsType, infoType, timeType; MethodInfo asTask; object manager; string songKey, art = "", lastSent; double lastPos; DateTime lastAt;
-        public Media(Action<object> state) { onState = state; var t = new Thread(Run) { IsBackground = true, Name = "Now playing" }; t.SetApartmentState(ApartmentState.MTA); t.Start(); }
+        public Media(Action<Dictionary<string, object>> state) { onState = state; var t = new Thread(Run) { IsBackground = true, Name = "Now playing" }; t.SetApartmentState(ApartmentState.MTA); t.Start(); }
         public bool Wanted { set { if (value && !wanted) { again = true; wanted = true; wake.Set(); } wanted = value; } }
-        public void Refresh() { again = true; wake.Set(); }
+        /// <summary>Slower checks, for the list of songs you play a lot.</summary>
+        public bool Watching { set { if (value && !watching) { again = true; watching = true; wake.Set(); } watching = value; } }
+        /// <summary>One look right now, whatever else is on.</summary>
+        public void Once() { again = true; once = true; wake.Set(); }
         public void Order(string what, double value) { lock (orders) if (orders.Count < 5) orders.Enqueue(new KeyValuePair<string, double>(what, value)); wake.Set(); }
         public void Dispose() { over = true; wake.Set(); }
 
@@ -29,12 +32,12 @@ namespace LunarWall
             int fails = 0;
             while (!over)
             {
-                wake.WaitOne(wanted ? 1000 + Math.Min(fails, 10) * 3000 : Timeout.Infinite); if (over) return; if (!wanted) continue;
+                wake.WaitOne(wanted ? 1000 + Math.Min(fails, 10) * 3000 : watching ? 5000 + Math.Min(fails, 10) * 3000 : Timeout.Infinite); if (over) return; bool asked = once; once = false; if (!wanted && !watching && !asked) continue; if (asked) again = true;
                 try { if (manager == null) Setup(); Look(); fails = 0; }
                 catch (Exception e)
                 {
                     while (e is TargetInvocationException || e is AggregateException) { if (e.InnerException == null) break; e = e.InnerException; }
-                    if (fails++ == 0) { Log.Write("Now playing: " + e); lastSent = null; onState(new { t = "np", state = "error", title = "", artist = "", error = e.Message }); } manager = null;
+                    if (fails++ == 0 || asked) { Log.Write("Now playing: " + e); lastSent = null; onState(new Dictionary<string, object> { { "t", "np" }, { "state", "error" }, { "title", "" }, { "artist", "" }, { "error", e.Message } }); } manager = null;
                 }
             }
         }
@@ -75,7 +78,7 @@ namespace LunarWall
         {
             var id = state + "|" + title + "|" + artist + "|" + Math.Round(end) + "|" + art.Length; double expected = playing ? lastPos + (DateTime.Now - lastAt).TotalSeconds : lastPos;
             if (!again && id == lastSent && Math.Abs(expected - pos) < 2) return; again = false; lastSent = id; lastPos = pos; lastAt = DateTime.Now;
-            onState(new { t = "np", state = state, title = title, artist = artist, source = source, pos = pos, end = end, art = state == "none" ? "" : art });
+            onState(new Dictionary<string, object> { { "t", "np" }, { "state", state }, { "title", title }, { "artist", artist }, { "source", source }, { "pos", pos }, { "end", end }, { "art", state == "none" ? "" : art } });
         }
         void Obey(object session, string what, double value)
         {

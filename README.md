@@ -20,8 +20,13 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 **Widgets**
 - Clock, calendar and PC monitor
 - Now playing card with the cover and play, pause and skip buttons
+- A heart to keep songs you love, and a list of what you're obsessed with right now
 - To-do list, focus timer and app shortcuts that work right on the desktop
 - Color themes and 21 fonts, plus the fonts already on your PC
+
+**More than one screen**
+- A map of your screens: press one to give it its own wallpaper, effects and widgets
+- Copy a setup to another screen, or switch a screen off
 
 **Kind to your PC**
 - Pauses behind maximized windows and full-screen games
@@ -43,6 +48,7 @@ You need 64-bit Windows 11.
 
 | Keys | What they do |
 | --- | --- |
+| `Ctrl` + `Alt` + `F8` | Keep the song that is playing |
 | `Ctrl` + `Alt` + `F9` | Freeze or unfreeze the wallpaper |
 | `Ctrl` + `Alt` + `F10` | Turn stream mode on or off |
 

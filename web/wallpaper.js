@@ -155,7 +155,7 @@ function behind(){
   return back;
 }
 function next(){ if (!loopId && running) loopId = setTimeout(() => requestAnimationFrame(frame), Math.max(0, prev + 1000 / G.fps - 6 - performance.now())); }
-function resize(){ document.body.style.setProperty('--u', innerHeight / 67.5 + 'px'); const k = G.scale / 100 * (preview ? .8 : 1) * devicePixelRatio; weather.size(Math.max(2, Math.round(innerWidth * k)), Math.max(2, Math.round(innerHeight * k))); glass.size($('#fx').width, $('#fx').height); paintScene(); if (enh) render(); parallax(); drawFx(); }
+function resize(){ document.body.style.setProperty('--u', Math.min(innerHeight / 67.5, innerWidth / 90) + 'px'); const k = G.scale / 100 * (preview ? .8 : 1) * devicePixelRatio; weather.size(Math.max(2, Math.round(innerWidth * k)), Math.max(2, Math.round(innerHeight * k))); glass.size($('#fx').width, $('#fx').height); paintScene(); if (enh) render(); parallax(); drawFx(); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 120); });
 
 let hidden = false;                                      // stream mode hides every widget, clock included
@@ -166,7 +166,7 @@ function change(m){ hidden = !!m.stream;                                      //
   if (waiting){ waiting = m; return; } if (!m.fade || !running) return apply(m.config, m.key);
   waiting = m; $('#veil').style.opacity = 1; setTimeout(() => { const w = waiting; waiting = null; apply(w.config, w.key); setTimeout(() => $('#veil').style.opacity = 0, 250); }, 600);
 }
-function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && glass.on && S.glass.wipe){ glass.wipe((m.x + 1) / 2, (m.y + 1) / 2); next(); } if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'np') Desk.song(m); if (m.t === 'focus') Desk.focus(m); if (m.t === 'click') Desk.press(m.x, m.y); if (m.t === 'mouse') Desk.hover(m.h ? Desk.at((m.x + 1) / 2, (m.y + 1) / 2) : null);
+function onMsg(m){ if (m.t === 'config') change(m); if (m.t === 'mouse' && m.d && glass.on && S.glass.wipe){ glass.wipe((m.x + 1) / 2, (m.y + 1) / 2); next(); } if (m.t === 'run') run(m.on); if (m.t === 'mouse' && S.parallax){ mx = m.x; my = m.y; next(); } if (m.t === 'stats') stats(m); if (m.t === 'np') Desk.song(m); if (m.t === 'songs') Desk.songs(m); if (m.t === 'loved') Desk.loved(m.on); if (m.t === 'focus') Desk.focus(m); if (m.t === 'click') Desk.press(m.x, m.y); if (m.t === 'mouse') Desk.hover(m.h ? Desk.at((m.x + 1) / 2, (m.y + 1) / 2) : null);
   if (m.t === 'own') own(m); if (m.t === 'audio' && (S.viz.on || S.np.on) && running){ viz.hear(m.b); viz.moving = true; next(); } if (m.t === 'compare'){ compare = m.on; render(); } if (m.t === 'seek' && vids[cur]) { vids[cur].currentTime = m.at; } }
 if (host && !preview) host.addEventListener('message', e => onMsg(typeof e.data === 'string' ? JSON.parse(e.data) : e.data));
 

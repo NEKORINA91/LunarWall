@@ -1,6 +1,6 @@
 # Lunar Wall privacy statement
 
-Effective: 26 December 2026. Applies to Lunar Wall 0.6 and later.
+Effective: 26 December 2026. Applies to Lunar Wall 0.8 and later.
 
 ## Short version
 
@@ -11,6 +11,7 @@ Lunar Wall runs only on your PC. It has no account, no cloud, no ads, no analyti
 Everything is in `%LOCALAPPDATA%\LunarWall`:
 
 - **Settings:** your options, saved wallpapers and their names, small preview pictures, your to-do list, your shortcuts, and the locations of the files you chose. A file's location can include your Windows user name.
+- **`songs.json`:** the title and artist of songs you gave a heart. If you turn on **Notice what I play a lot**, also the titles and artists of what you play, with the days, for the last 7 days. That is off until you turn it on, and **Forget what I played** clears it. Windows doesn't say whether something is a song, so other short videos can be included.
 - **`log.txt`:** technical errors, at most about 200 KB. It can include file locations, so look through it before you share it.
 - **`web` folder:** working files of Microsoft WebView2, the part of Windows that draws the wallpaper.
 
@@ -20,20 +21,20 @@ If you turn on **Start with Windows**, it also adds one entry named `LunarWall` 
 
 - **Mouse position:** to move the scene and wipe the foggy glass.
 - **Left mouse clicks:** only while a widget with buttons is showing, and it only acts on clicks on the empty desktop.
-- **What is playing:** only while the now playing card is on. Windows shares the song or video title, artist, cover and position, the same as in its volume pop-up. This can include videos in your browser. Nothing is kept.
+- **What is playing:** only while the now playing card or **Notice what I play a lot** is on, or once when you press Ctrl+Alt+F8. Windows shares the song or video title, artist, cover and position, the same as in its volume pop-up. This can include videos in your browser. Nothing is kept, except the songs described above.
 - **Window sizes and types:** to pause when something covers the wallpaper. It doesn't read window titles or what is inside them.
 - **Sound level:** only while the music visualizer or the now playing card is on. It listens to what your PC is *playing*, turns each moment into 48 bar heights and discards it. This includes any sound playing, such as a call. It never opens the microphone and never records.
 - **Whether OBS is running:** only if you turn on that stream mode option.
 - **Processor, memory and battery level:** only while the PC monitor widget is on. The performance check measures only Lunar Wall's own use.
 - **Names of installed fonts:** to list them in settings.
 
-It doesn't read your keyboard. Windows only tells it when its own two shortcuts are pressed.
+It doesn't read your keyboard. Windows only tells it when its own three shortcuts are pressed.
 
 ## What leaves your PC
 
 Lunar Wall sends nothing. Its web engine is started with internet addresses switched off, and anything that isn't a local file is refused.
 
-If you click a link on the About page, your normal browser opens that website, and that site's own privacy policy applies. Windows and WebView2 are Microsoft products with their own diagnostic settings, which you control in Windows under **Settings > Privacy & security**.
+If you click a link on the About page, your normal browser opens that website, and that site's own privacy policy applies. If you click a song in one of your lists, your browser opens a YouTube search for its title and artist. Windows and WebView2 are Microsoft products with their own diagnostic settings, which you control in Windows under **Settings > Privacy & security**.
 
 ## Deleting your data
 
