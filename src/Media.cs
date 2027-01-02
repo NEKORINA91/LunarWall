@@ -65,14 +65,14 @@ namespace LunarWall
                 KeyValuePair<string, double> o; lock (orders) { if (orders.Count == 0) break; o = orders.Dequeue(); }
                 if (session != null) { Obey(session, o.Key, o.Value); Thread.Sleep(250); again = obeyed = true; }
             }
-            if (obeyed) best = Best(); if (best == null) { songKey = null; Send("none", "", "", "", 0, 0, false, true); return; }
+            if (obeyed) best = Best(); if (best == null) { songKey = null; Send("none", "", "", "", 0, 0, false, true, ""); return; }
             if (best.Key != songKey) { songKey = best.Key; cover.Start(DateTime.UtcNow); art = ""; Thread.Sleep(150); }
             if (cover.Due(DateTime.UtcNow))
             {
                 var now = Read(best.Session) ?? best; if (now.Key != best.Key) { again = true; cover.Start(DateTime.UtcNow); wake.Set(); return; }      // it changed just now: look again in a moment
                 var bytes = Bytes(Get(propsType, now.Props, "Thumbnail")); if (bytes != null) { var was = cover.Hash; if (!cover.Take(bytes, best.Artist, Browser(best.Id), DateTime.UtcNow)) art = ""; else if (cover.Hash != was || art == "") art = Small(bytes); }
             }
-            Send(best.Playing ? "playing" : "paused", best.Title, best.Artist, Name(best.Id), best.Pos, best.End, best.Playing, best.Song);
+            Send(best.Playing ? "playing" : "paused", best.Title, best.Artist, Name(best.Id), best.Pos, best.End, best.Playing, best.Song, best.Id);
         }
 
         // ---- choosing what to show ----
@@ -115,11 +115,11 @@ namespace LunarWall
             var updated = (DateTimeOffset)Get(timeType, line, "LastUpdatedTime"); if (playing && updated.Year > 2000) pos += Math.Max(0, (DateTimeOffset.Now - updated).TotalSeconds); if (end > 0) pos = Math.Min(pos, end);
             return new Seen { Session = session, Props = props, Title = title, Artist = artist, Id = id, Playing = playing, Pos = pos, End = end };
         }
-        void Send(string state, string title, string artist, string source, double pos, double end, bool playing, bool song)
+        void Send(string state, string title, string artist, string source, double pos, double end, bool playing, bool song, string app)
         {
-            var id = state + "|" + title + "|" + artist + "|" + Math.Round(end) + "|" + (art == "" ? 0 : cover.Hash); double expected = playing ? lastPos + (DateTime.Now - lastAt).TotalSeconds : lastPos;
+            var id = app + "|" + state + "|" + title + "|" + artist + "|" + Math.Round(end) + "|" + (art == "" ? 0 : cover.Hash); double expected = playing ? lastPos + (DateTime.Now - lastAt).TotalSeconds : lastPos;
             if (!again && id == lastSent && Math.Abs(expected - pos) < 2) return; again = false; lastSent = id; lastPos = pos; lastAt = DateTime.Now;
-            onState(new Dictionary<string, object> { { "t", "np" }, { "state", state }, { "title", title }, { "artist", artist }, { "source", source }, { "pos", pos }, { "end", end }, { "art", state == "none" ? "" : art }, { "song", song } });
+            onState(new Dictionary<string, object> { { "t", "np" }, { "state", state }, { "title", title }, { "artist", artist }, { "source", source }, { "pos", pos }, { "end", end }, { "art", state == "none" ? "" : art }, { "song", song }, { "app", app } });
         }
         void Obey(object session, string what, double value)
         {

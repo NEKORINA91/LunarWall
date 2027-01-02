@@ -20,10 +20,11 @@ namespace LunarWall
         static readonly RectangleF Card = new RectangleF(2, 2, 348, 93), Cover = new RectangleF(13, 13, 71, 71), Line = new RectangleF(97, 50, 240, 12);
         public static readonly Dictionary<string, RectangleF> Spots = new Dictionary<string, RectangleF>
         {
-            { "close", new RectangleF(324, 7, 20, 20) }, { "heart", new RectangleF(95, 61, 28, 28) }, { "prev", new RectangleF(163, 61, 28, 28) }, { "play", new RectangleF(200, 59, 32, 32) }, { "next", new RectangleF(241, 61, 28, 28) }, { "seek", Line }
+            { "close", new RectangleF(324, 7, 20, 20) }, { "heart", new RectangleF(95, 61, 28, 28) }, { "volume", new RectangleF(127, 61, 28, 28) }, { "prev", new RectangleF(163, 61, 28, 28) }, { "play", new RectangleF(200, 59, 32, 32) }, { "next", new RectangleF(241, 61, 28, 28) }, { "seek", Line }
         };
-        public string Title = "", Artist = "", State = "none", Hover = "", Down = ""; public bool Loved, Over, Day, Autumn; public double Pos, End; public int See = 35; public Image Art; public DateTime At = DateTime.UtcNow;
-        bool None { get { return State != "playing" && State != "paused"; } }
+        public string Title = "", Artist = "", State = "none", Hover = "", Down = ""; public bool Loved, Over, Day, Autumn; public double Pos, End; public int See = 35, Level = -2; public bool Loud;      // Loud: the line is the volume of the music app for now. Level: -2 not read yet, -1 no sound open
+        public Image Art; public DateTime At = DateTime.UtcNow;
+        public bool None { get { return State != "playing" && State != "paused"; } }
         public double Now { get { var p = Pos + (State == "playing" ? (DateTime.UtcNow - At).TotalSeconds : 0); return End > 0 ? Math.Max(0, Math.Min(End, p)) : 0; } }
         public static string Hit(float x, float y) { foreach (var s in Spots) if (s.Value.Contains(x, y)) return s.Key; return ""; }
         public static float Along(float x) { return Math.Max(0, Math.Min(1, (x - Line.X) / Line.Width)); }
@@ -76,17 +77,25 @@ namespace LunarWall
             }
             var under = Clear(card, 0.25 + See / 120.0); var name = None ? "Nothing playing" : Title == "" ? "Unknown title" : Title; var by = None ? "Play something to begin" : Artist;
             Write(g, name, 15, FontStyle.Bold, new RectangleF(94, 9, Over ? 228 : 248, 22), text, under, StringAlignment.Near); Write(g, by, 12, FontStyle.Regular, new RectangleF(94, 29, 248, 18), Clear(text, 0.88), under, StringAlignment.Near);
-            bool timed = !None && End > 0; float done = timed ? (float)(Now / End) : 0; var bar = new RectangleF(Line.X, Line.Y + 2.5f, Line.Width, 6);
-            using (var all = Round(bar, 3)) using (var b = new SolidBrush(Clear(text, 0.25))) g.FillPath(b, all);
+            bool timed = !None && End > 0 && !Loud; float done = timed ? (float)(Now / End) : 0; var bar = new RectangleF(Line.X, Line.Y + 2.5f, Line.Width, 6);
+            if (Loud) Volume(g, text, line, ink, under); else using (var all = Round(bar, 3)) using (var b = new SolidBrush(Clear(text, 0.25))) g.FillPath(b, all);
             if (timed) { var d = bar; d.Width = Math.Max(6, bar.Width * done); using (var s = Round(d, 3)) using (var b = new SolidBrush(pop)) g.FillPath(b, s); using (var b = new SolidBrush(Color.White)) using (var p = new Pen(ink, 1.6f)) { float x = bar.X + 5 + (bar.Width - 10) * done; g.FillEllipse(b, x - 5, bar.Y - 2, 10, 10); g.DrawEllipse(p, x - 5, bar.Y - 2, 10, 10); } Write(g, Clock(Now) + " / " + Clock(End), 11, FontStyle.Regular, new RectangleF(270, 66, 71, 18), Clear(text, 0.9), under, StringAlignment.Far); }
             foreach (var s in Spots) if (s.Key != "seek" && (s.Key != "close" || Over)) Button(g, s.Key, s.Value, text, pop, ink, drop);
+        }
+        void Volume(Graphics g, Color text, Color line, Color ink, Color under)
+        {
+            var r = new RectangleF(Line.X, Line.Y + 1, Line.Width, 10); float x = r.X + 7 + (r.Width - 14) * Math.Max(0, Level) / 100f; var lav = C(Day ? Autumn ? "#cfc6ff" : "#c3bcff" : "#b5b3ff");
+            using (var s = Round(r, 5)) { using (var b = new SolidBrush(Clear(text, 0.2))) g.FillPath(b, s); if (Level >= 0) using (var q = Round(new RectangleF(r.X, r.Y, Math.Max(10, x - r.X), r.Height), 5)) using (var b = new SolidBrush(lav)) g.FillPath(b, q); using (var p = new Pen(line, 1.8f)) g.DrawPath(p, s); }
+            if (Level >= 0) using (var s = Round(new RectangleF(x - 7, r.Y - 3, 14, 16), 5)) { using (var b = new SolidBrush(Color.White)) g.FillPath(b, s); using (var p = new Pen(ink, 1.8f)) g.DrawPath(p, s); }
+            Write(g, Level >= 0 ? Level + "%" : Level == -1 ? "No sound" : "\u2026", 11, FontStyle.Regular, new RectangleF(270, 66, 71, 18), Clear(text, 0.9), under, StringAlignment.Far);
         }
         void Button(Graphics g, string what, RectangleF r, Color text, Color pop, Color ink, Color drop)
         {
             bool main = what == "play", over = Hover == what && !None || Hover == what && what == "close", down = over && Down == what; if (down) r.Offset(1, 1);
             if (main) { var low = r; low.Offset(1.5f, 2); if (!down) using (var b = new SolidBrush(drop)) g.FillEllipse(b, low); using (var b = new SolidBrush(pop)) g.FillEllipse(b, r); using (var p = new Pen(ink, 2)) g.DrawEllipse(p, r); }
+            else if (what == "volume" && Loud) { using (var b = new SolidBrush(C(Day ? Autumn ? "#cfc6ff" : "#c3bcff" : "#b5b3ff"))) g.FillEllipse(b, r); using (var p = new Pen(ink, 1.8f)) g.DrawEllipse(p, r); }
             else if (over) using (var b = new SolidBrush(Clear(text, 0.18))) g.FillEllipse(b, r);
-            float x = r.X + r.Width / 2, y = r.Y + r.Height / 2; var c = main ? ink : None && what != "close" ? Clear(text, 0.45) : text;
+            float x = r.X + r.Width / 2, y = r.Y + r.Height / 2; var c = main || what == "volume" && Loud ? ink : None && what != "close" ? Clear(text, 0.45) : text;
             using (var b = new SolidBrush(c)) using (var p = new Pen(c, 2) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
                 switch (what)
                 {
@@ -94,6 +103,9 @@ namespace LunarWall
                         if (State == "playing") { g.FillRectangle(b, x - 5.5f, y - 6, 4, 12); g.FillRectangle(b, x + 1.5f, y - 6, 4, 12); }
                         else Solid(g, b, p, new PointF(x - 3.5f, y - 5.5f), new PointF(x + 5.5f, y), new PointF(x - 3.5f, y + 5.5f)); break;
                     case "next": case "prev": float d = what == "next" ? 1 : -1; Solid(g, b, p, new PointF(x - 5 * d, y - 5), new PointF(x + 3 * d, y), new PointF(x - 5 * d, y + 5)); g.DrawLine(p, x + 6 * d, y - 5, x + 6 * d, y + 5); break;
+                    case "volume":
+                        Solid(g, b, p, new PointF(x - 7, y - 2.2f), new PointF(x - 4.2f, y - 2.2f), new PointF(x - 0.8f, y - 5.2f), new PointF(x - 0.8f, y + 5.2f), new PointF(x - 4.2f, y + 2.2f), new PointF(x - 7, y + 2.2f));
+                        if (Loud && Level == 0) { g.DrawLine(p, x + 3, y - 2.5f, x + 8, y + 2.5f); g.DrawLine(p, x + 3, y + 2.5f, x + 8, y - 2.5f); } else { g.DrawArc(p, x - 1, y - 3.5f, 6, 7, -55, 110); g.DrawArc(p, x - 1.5f, y - 6.5f, 10.5f, 13, -52, 104); } break;
                     case "close": g.DrawLine(p, x - 4, y - 4, x + 4, y + 4); g.DrawLine(p, x - 4, y + 4, x + 4, y - 4); break;
                     case "heart":
                         using (var h = new GraphicsPath())
@@ -110,10 +122,18 @@ namespace LunarWall
     /// <summary>The window around the card. It hides itself over full-screen games and while stream mode hides widgets.</summary>
     class Mini : Form
     {
-        readonly MiniCard card = new MiniCard(); readonly Action<string, double> act; readonly Action<Point> moved; string art = ""; double size = 1; Point? grab; Point from; bool dragged;
+        readonly MiniCard card = new MiniCard(); readonly Action<string, double> act; readonly Action<Point> moved; string art = ""; double size = 1; Point? grab; Point from; bool dragged, sliding; readonly AppVolume sound; string app = ""; int away; DateTime slid;
         public Mini(Action<string, double> onAct, Action<Point> onMoved)
         {
             act = onAct; moved = onMoved; Text = "Lunar Wall player"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; TopMost = true;
+            sound = new AppVolume((id, v) => { try { BeginInvoke(new Action(delegate { if (!card.Loud || id != app || v >= 0 && (sliding || (DateTime.UtcNow - slid).TotalSeconds < 0.7) || v == card.Level) return; card.Level = v; Draw(); })); } catch { } });
+        }
+        // ---- the volume of the app that plays the music ----
+        void Open(bool on) { if (on == card.Loud || on && card.None) return; card.Loud = on; card.Level = -2; sliding = false; away = 0; if (on) sound.Look(app); Draw(); }
+        void Slide(int v) { v = Math.Max(0, Math.Min(100, v)); slid = DateTime.UtcNow; if (card.Level < 0 || v == card.Level) return; card.Level = v; sound.Set(app, v); Draw(); }
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (grab != null || sliding || !card.Loud && Spot(PointToClient(Cursor.Position)) != "volume") return; if (!card.Loud) Open(true); else Slide(card.Level + Math.Sign(e.Delta) * 5);
         }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000 | 0x80000 | 0x80 | 0x8; return c; } }
@@ -135,6 +155,7 @@ namespace LunarWall
         public void Song(Dictionary<string, object> m, string title, string artist)
         {
             card.State = Store.Get(m, "state", "none"); card.Title = title; card.Artist = artist; card.Pos = Store.Get(m, "pos", 0.0); card.End = Store.Get(m, "end", 0.0); card.Loved = Store.Get(m, "loved", false); card.At = DateTime.UtcNow;
+            var id = Store.Get(m, "app", ""); if (id != app) { app = id; sliding = false; if (card.Loud) { card.Level = -2; sound.Look(app); } } if (card.None) Open(false);
             var a = Store.Get(m, "art", ""); if (a != art) { art = a; if (card.Art != null) card.Art.Dispose(); card.Art = Picture(a); } Draw();
         }
         public void Loved(bool on) { if (card.Loved == on) return; card.Loved = on; Draw(); }
@@ -147,28 +168,31 @@ namespace LunarWall
         public void Beat(bool allowed)
         {
             bool show = allowed && !Coverage.GameOn(Screen.FromControl(this).Bounds);
-            if (!show) { if (Visible && grab == null) { card.Over = false; card.Hover = ""; Hide(); } return; }
+            if (!show) { if (Visible && grab == null) { Open(false); card.Over = false; card.Hover = ""; Hide(); } return; }
             if (!Visible) { Show(); Keep(); Draw(); } else if (card.State == "playing" && card.End > 0) Draw();
+            if (card.Loud) { away = card.Over ? 0 : away + 1; if (away > 3) Open(false); else if (!sliding) sound.Look(app); }      // the slider puts itself away, and follows Windows while it is open
             Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (grab != null) { var p = Cursor.Position; var to = new Point(from.X + p.X - grab.Value.X, from.Y + p.Y - grab.Value.Y); if (dragged || Math.Abs(p.X - grab.Value.X) + Math.Abs(p.Y - grab.Value.Y) > 4) { dragged = true; Location = to; } return; }
+            if (sliding) { Slide(Percent(e.X)); return; }
             var h = Spot(e.Location); Cursor = h == "" ? Cursors.SizeAll : Cursors.Hand; if (h == card.Hover && card.Over) return; card.Hover = h; card.Over = true; Draw();
         }
+        int Percent(int x) { return (int)Math.Round(MiniCard.Along(x / Factor) * 100); }
         string Spot(Point p) { var k = Factor; return MiniCard.Hit(p.X / k, p.Y / k); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (grab != null) return; card.Over = false; card.Hover = card.Down = ""; Draw(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (grab != null || sliding) return; card.Over = false; card.Hover = card.Down = ""; Draw(); }
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return; card.Down = card.Hover = Spot(e.Location); if (card.Down == "") { grab = Cursor.Position; from = Location; dragged = false; } else Draw();
+            if (e.Button != MouseButtons.Left) return; card.Down = card.Hover = Spot(e.Location); if (card.Down == "seek" && card.Loud) { sliding = card.Level >= 0; if (sliding) Slide(Percent(e.X)); return; } if (card.Down == "") { grab = Cursor.Position; from = Location; dragged = false; } else Draw();
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return; var down = card.Down; card.Down = ""; if (grab != null) { Drop(); return; }
-            Draw(); if (down == "" || Spot(e.Location) != down) return; act(down, down == "seek" ? MiniCard.Along(e.X / Factor) : 0);
+            if (e.Button != MouseButtons.Left) return; var down = card.Down; card.Down = ""; if (grab != null) { Drop(); return; } if (sliding || down == "seek" && card.Loud) { sliding = false; return; }
+            Draw(); if (down == "" || Spot(e.Location) != down) return; if (down == "volume") { Open(!card.Loud); return; } act(down, down == "seek" ? MiniCard.Along(e.X / Factor) : 0);
         }
-        protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (!Capture) Drop(); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (Capture) return; sliding = false; Drop(); }
         void Drop() { if (grab == null) return; grab = null; if (!dragged) return; dragged = false; Keep(); Draw(); moved(Location); }
         protected override void WndProc(ref Message m)
         {
@@ -178,7 +202,7 @@ namespace LunarWall
         }
 
         void Draw() { if (!Visible) return; var k = Factor; Layer.Draw(this, Area(), 255, g => card.Paint(g, k)); }
-        protected override void Dispose(bool d) { if (d && card.Art != null) card.Art.Dispose(); card.Art = null; base.Dispose(d); }
+        protected override void Dispose(bool d) { if (d) sound.Dispose(); if (d && card.Art != null) card.Art.Dispose(); card.Art = null; base.Dispose(d); }
     }
 
     /// <summary>Paints a see-through window straight onto the screen.</summary>

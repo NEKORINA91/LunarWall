@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.10.1.0")]
+[assembly: AssemblyVersion("0.10.2.0")]
 
 namespace LunarWall
 {

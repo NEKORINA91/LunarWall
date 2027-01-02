@@ -21,7 +21,7 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 **Widgets**
 - Clock, calendar and PC monitor
 - Now playing card with the cover and play, pause and skip buttons
-- A small see-through player you can pin above your other windows
+- A small see-through player you can pin above your other windows, with a volume slider for just your music app
 - Show the song you are playing on your Discord profile, if you want to
 - A heart to keep songs you love, and a list of what you're obsessed with right now
 - A moon button that stays on screen: change the brightness of every screen and the volume, and reach quick switches

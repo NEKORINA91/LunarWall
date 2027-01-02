@@ -28,6 +28,7 @@ If you turn on **Start with Windows**, it also adds one entry named `LunarWall` 
 - **Whether OBS is running:** only if you turn on that stream mode option.
 - **Processor, memory and battery level:** only while the PC monitor widget is on. The performance check measures only Lunar Wall's own use.
 - **Screen brightness and volume:** only while the moon button is on, to show and change them.
+- **Your music app's volume:** only while the volume slider in the pinned player is open. To find the right app, it compares the names of programs that have sound open.
 - **Names of installed fonts:** to list them in settings.
 
 It doesn't read your keyboard. Windows only tells it when its own five shortcuts are pressed.
