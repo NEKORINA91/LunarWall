@@ -2,7 +2,7 @@
 ; GitHub builds this for you: see .github/workflows/release.yml
 
 #ifndef AppVersion
-  #define AppVersion "0.9.0"
+  #define AppVersion "0.10.0"
 #endif
 
 [Setup]
@@ -29,6 +29,8 @@ WizardStyle=modern
 LicenseFile=..\LICENSE
 InfoBeforeFile=..\PRIVACY.md
 SetupIconFile=..\src\app.ico
+WizardImageFile=side-100.bmp,side-200.bmp
+WizardSmallImageFile=corner-55.bmp,corner-110.bmp
 UninstallDisplayName=Lunar Wall
 UninstallDisplayIcon={app}\LunarWall.exe
 CloseApplications=no

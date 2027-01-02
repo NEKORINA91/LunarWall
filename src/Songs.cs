@@ -63,6 +63,7 @@ namespace LunarWall
         }
         static void Add(string t, string a) { hearts.Insert(0, New(t, a)); if (hearts.Count > 500) hearts.RemoveAt(500); Save(); }
         public static string Name { get { return Clean(title); } }
+        public static string By { get { return artist.EndsWith(" - Topic") ? artist.Substring(0, artist.Length - 8) : artist; } }
 
         /// <summary>Everything the pages may ask for. They only ever name a song by its number.</summary>
         public static void Do(string what, string id, bool on)

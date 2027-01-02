@@ -166,7 +166,8 @@ function resize(){ document.body.style.setProperty('--u', Math.min(innerHeight /
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 120); });
 
 let hidden = false;                                      // stream mode hides every widget, clock included
-function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); Desk.set(cfg); G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); ripple.set({ ...S.ripple, on:S.ripple.on && !glass.on }, wetBack); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
+function apply(cfg, k){ S = sceneOf(cfg, k || key); if (hidden) WIDGETS.forEach(w => S[w].on = false); if (cfg && cfg.mini && cfg.mini.on) S.np.on = false; Desk.set(cfg);   // one player at a time: pinned, or here
+  G = globalOf(cfg); if (!S.parallax) mx = my = 0; media(); applyChar(); weather.set(S.weather, S.wind); glass.set(S.glass, () => behind(), () => moves() || weather.active); ripple.set({ ...S.ripple, on:S.ripple.on && !glass.on }, wetBack); behind.fresh = true; resize(); const id = S.type + S.scene + S.video + S.image + S.save + innerWidth; if (id !== lookId){ lookId = id; look(); } widgets(); tick(); next(); }
 function run(on){ running = on; if (!on) ripple.still(); document.body.classList.toggle('still', !on); if (on){ prev = performance.now(); const v = vids[cur]; if (v) play(v); tick(); next(); } else vids.forEach(v => v.pause()); if (gif) gif.run(on); widgets(); }
 let waiting = null;
 function change(m){ hidden = !!m.stream;                                      // timed changes fade; your own edits show at once

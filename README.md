@@ -21,7 +21,10 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 **Widgets**
 - Clock, calendar and PC monitor
 - Now playing card with the cover and play, pause and skip buttons
+- A small see-through player you can pin above your other windows
+- Show the song you are playing on your Discord profile, if you want to
 - A heart to keep songs you love, and a list of what you're obsessed with right now
+- A moon button that stays on screen: change the brightness of every screen and the volume, and reach quick switches
 - To-do list, focus timer and app shortcuts that work right on the desktop
 - Color themes and 22 fonts, plus the fonts already on your PC
 
@@ -43,7 +46,7 @@ Live wallpapers for Windows 11, with weather, music and handy widgets behind you
 
 1. Download the latest `LunarWall-Setup` from [Releases](https://github.com/NEKORINA91/LunarWall/releases).
 2. Run it. It installs just for you and doesn't need administrator rights.
-3. Look for the crescent moon icon near the clock, maybe under the **^** arrow. Left-click it for settings, or right-click for quick changes.
+3. Look for the little moon icon near the clock, maybe under the **^** arrow. Left-click it for settings, or right-click for quick changes.
 4. A short tour shows you around the first time you open settings.
 
 Windows may warn about an unknown publisher, because the app isn't signed. If you downloaded it from this page, choose **More info > Run anyway**.
@@ -54,6 +57,8 @@ You need 64-bit Windows 11.
 
 | Keys | What they do |
 | --- | --- |
+| `Ctrl` + `Alt` + `F6` | Open the moon button |
+| `Ctrl` + `Alt` + `F7` | Move the music player on top of your windows, or back |
 | `Ctrl` + `Alt` + `F8` | Keep the song that is playing |
 | `Ctrl` + `Alt` + `F9` | Freeze or unfreeze the wallpaper |
 | `Ctrl` + `Alt` + `F10` | Turn stream mode on or off |
@@ -73,7 +78,7 @@ Both are free for everyone to use under [CC0 1.0](https://creativecommons.org/pu
 
 ## Privacy
 
-Lunar Wall has no account, ads or tracking, and its wallpaper is blocked from going online. It never uses your microphone and never records sound. Read the [privacy statement](PRIVACY.md) and [security notes](SECURITY.md).
+Lunar Wall has no account, ads or tracking, and its wallpaper is blocked from going online. Showing your music on Discord is optional and off until you turn it on. It never uses your microphone and never records sound. Read the [privacy statement](PRIVACY.md) and [security notes](SECURITY.md).
 
 ## About
 

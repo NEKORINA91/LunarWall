@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.10.0.0")]
 
 namespace LunarWall
 {
@@ -352,7 +352,7 @@ namespace LunarWall
         }
         public void Post(object m) { try { if (ready && loaded && !asleep) web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); } catch (Exception e) { Log.Write(e); } }
         public void Send() { Send(false); }
-        string sent = ""; public void Send(bool fade) { var now = Store.Json(Store.SceneFor(Key)); if (fade && now == sent) return; sent = now; Post(new { t = "config", config = new { global = Store.Global, scenes = Store.Child(Store.Config, "scenes"), todo = Todo.List, apps = Shortcuts.ForPage }, key = Key, fade = fade, stream = App.HideWidgets }); }
+        string sent = ""; public void Send(bool fade) { var now = Store.Json(Store.SceneFor(Key)); if (fade && now == sent) return; sent = now; Post(new { t = "config", config = new { global = Store.Global, scenes = Store.Child(Store.Config, "scenes"), todo = Todo.List, apps = Shortcuts.ForPage, mini = new { on = App.Pinned } }, key = Key, fade = fade, stream = App.HideWidgets }); }
 
         /// <summary>Called once a second. Stops drawing at once; after 3 more seconds behind a window it sleeps fully.</summary>
         public async void Update(bool run, bool hidden)
@@ -369,7 +369,7 @@ namespace LunarWall
         }
         /// <summary>True when moving the mouse over this screen's empty desktop should wipe the glass or touch the water.</summary>
         public bool Wipes { get { if (!Running) return false; var s = Store.SceneFor(Key); if (s.ContainsKey("ripple") && Store.Get(Store.Child(s, "ripple"), "on", false)) return true; if (!s.ContainsKey("glass")) return false; var g = Store.Child(s, "glass"); return Store.Get(g, "on", false) && Store.Get(g, "wipe", true); } }
-        bool Shows(string widget) { if (!Running || App.HideWidgets) return false; var s = Store.SceneFor(Key); return s.ContainsKey(widget) && Store.Get(Store.Child(s, widget), "on", false); }
+        bool Shows(string widget) { if (!Running || App.HideWidgets || widget == "np" && App.Pinned) return false; var s = Store.SceneFor(Key); return s.ContainsKey(widget) && Store.Get(Store.Child(s, widget), "on", false); }
         /// <summary>True when this screen has a widget with buttons on it.</summary>
         public bool Clicks { get { return Shows("np") || Shows("todo") || Shows("focus") || Shows("apps") || Shows("songs"); } }
         public bool WantsMedia { get { return Shows("np"); } }
@@ -412,7 +412,7 @@ namespace LunarWall
         {
             if (!ready || IsDisposed) return;
             var mons = Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new { key = Wall.KeyOf(s), n = Screens.Number(s), x = s.Bounds.X, y = s.Bounds.Y, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary }).ToArray();
-            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2), sound = app.SoundState, check = app.LastCheck, gpus = Gpu.Choices }); app.Greet();
+            Send(new { t = "init", config = Store.Config, monitors = mons, startup = Startup.On, fonts = app.Fonts(), version = typeof(App).Assembly.GetName().Version.ToString(2), sound = app.SoundState, discordId = Discord.BuiltIn != "", check = app.LastCheck, gpus = Gpu.Choices }); app.Greet();
         }
         public void Audio(object m) { try { if (ready && !IsDisposed && Visible && WindowState != FormWindowState.Minimized) Send(m); } catch (Exception e) { Log.Write(e.Message); } }
         void Send(object m) { web.CoreWebView2.PostWebMessageAsString(Store.Json(m)); }
@@ -422,7 +422,7 @@ namespace LunarWall
             switch (Store.Get(m, "t", ""))
             {
                 case "ready": ready = true; Init(); break;
-                case "save": var c = m["config"] as Dictionary<string, object>; if (c != null) { var trusted = Shortcuts.List; Store.Config = c; Shortcuts.Guard(trusted); Store.CleanMedia(); Store.Save(); app.Push(); } break;
+                case "save": var c = m["config"] as Dictionary<string, object>; if (c != null) { var trusted = Shortcuts.List; foreach (var k in new[] { "miniAt", "moonAt" }) { object at; if (Store.Config.TryGetValue(k, out at)) c[k] = at; else c.Remove(k); } Store.Config = c; Shortcuts.Guard(trusted); Store.CleanMedia(); Store.Save(); app.Push(); } break;
                 case "open": App.OpenLink(Store.Get(m, "what", "")); break;
                 case "restart": BeginInvoke(new Action(app.Restart)); break;
                 case "next": app.Next(); break;
@@ -443,7 +443,7 @@ namespace LunarWall
     {
         readonly NotifyIcon tray = new NotifyIcon(); readonly List<Wall> walls = new List<Wall>(); readonly Hotkey hotkey; readonly Control ui = new Control();
         readonly System.Windows.Forms.Timer second = new System.Windows.Forms.Timer { Interval = 1000 }, mouse = new System.Windows.Forms.Timer { Interval = 33 };
-        readonly RegisteredWaitHandle waiter; SettingsWindow settings; public readonly Icon AppIcon; bool frozen, locked, asleep, rebuild = true; int rebuildIn, tries, ticks, turn; Point lastPoint; DateTime changed = DateTime.Now; string slot = ""; readonly Random dice = new Random(); object fonts; ulong idle, total; static bool warned; public static bool HideWidgets; bool streaming, byObs, obsWas; Sound sound; int waitingBars; Media media; Dictionary<string, object> nowPlaying; DateTime heartUntil; string trayKey = ""; Focus focus; readonly Meter own = new Meter(); Meter check; int checkFor, checkRuns; double checkCpu, checkGpu, checkMemory; bool sampling, wasDown; public object LastCheck;
+        readonly RegisteredWaitHandle waiter; SettingsWindow settings; public readonly Icon AppIcon; bool frozen, locked, asleep, rebuild = true; int rebuildIn, tries, ticks, turn; Point lastPoint; DateTime changed = DateTime.Now; string slot = ""; readonly Random dice = new Random(); object fonts; ulong idle, total; static bool warned; public static bool HideWidgets; bool streaming, byObs, obsWas; Sound sound; int waitingBars; Media media; Dictionary<string, object> nowPlaying; DateTime heartUntil; string trayKey = ""; Focus focus; readonly Meter own = new Meter(); Meter check; int checkFor, checkRuns; double checkCpu, checkGpu, checkMemory; bool sampling, wasDown; public object LastCheck; Mini mini; Moon moon; Discord discord; string discordState = "off";
 
         public App(EventWaitHandle open, bool startup)
         {
@@ -451,12 +451,12 @@ namespace LunarWall
             tray.Icon = AppIcon; tray.Text = "Lunar Wall"; tray.Visible = true; tray.ContextMenuStrip = new ContextMenuStrip(); tray.ContextMenuStrip.Opening += delegate(object s, System.ComponentModel.CancelEventArgs e) { BuildMenu(); e.Cancel = false; }; BuildMenu();
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             waiter = ThreadPool.RegisterWaitForSingleObject(open, delegate { try { ui.BeginInvoke(new Action(OpenSettings)); } catch { } }, null, -1, false);
-            hotkey = new Hotkey(delegate { Freeze(!frozen); }, delegate { byObs = false; Stream(!streaming); }, delegate { Rebuild(1); }, Heart);
+            hotkey = new Hotkey(delegate { Freeze(!frozen); }, delegate { byObs = false; Stream(!streaming); }, delegate { Rebuild(1); }, Heart, delegate { Pin(!Pinned); }, delegate { if (moon != null && moon.Visible) moon.Toggle(); });
             SystemEvents.DisplaySettingsChanged += OnDisplay; SystemEvents.SessionSwitch += OnSession; SystemEvents.PowerModeChanged += OnPower;
             second.Tick += delegate { Tick(); }; second.Start(); mouse.Tick += delegate { var p = Cursor.Position; bool clicks = walls.Any(w => w.Clicks); if (clicks) WatchClick(p); else wasDown = true; if (p == lastPoint) return; lastPoint = p; bool desk = (clicks || walls.Any(w => w.Wipes)) && Desktop.Under(p); foreach (var w in walls) w.Mouse(p, desk); }; mouse.Start();
             try { Startup.Repair(); } catch (Exception e) { Log.Write(e); }
             focus = new Focus(Notify); Wall.OnAct = Act; Wall.OnReady = w => { w.Post(focus.State); w.Post(Songs.State); if (nowPlaying != null) w.Post(nowPlaying); };
-            Tick();
+            Extras(); Tick();
             if (Store.FirstRun)
             {
                 Store.Save();
@@ -473,14 +473,14 @@ namespace LunarWall
             try { Store.Save(); Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--again") { UseShellExecute = false }); } catch (Exception e) { Log.Write(e); return; }
             ExitThread();
         }
-        void OnDisplay(object s, EventArgs e) { ui.BeginInvoke(new Action(delegate { Rebuild(2); })); }
+        void OnDisplay(object s, EventArgs e) { ui.BeginInvoke(new Action(delegate { Rebuild(2); Extras(); if (moon != null) moon.Rescan(); })); }
         void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) locked = true; if (e.Reason == SessionSwitchReason.SessionUnlock) locked = false; }
         void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Suspend) asleep = true; if (e.Mode == PowerModes.Resume) asleep = false; }
         void Rebuild(int seconds) { rebuild = true; rebuildIn = seconds; }
 
         void Tick()
         {
-            ticks++;
+            ticks++; bool free = !HideWidgets && !locked && !asleep; if (mini != null) mini.Beat(free); if (moon != null) moon.Beat(free);
             // Explorer restarted, a screen changed, or the web engine crashed: put everything back.
             if (!rebuild && (!Desktop.Alive || walls.Any(w => w.Failed || w.Lost))) { Rebuild(Math.Min(60, 1 + tries * 3)); tries++; }
             if (rebuild) { if (rebuildIn-- > 0) return; Build(); return; }
@@ -497,7 +497,7 @@ namespace LunarWall
             if (ticks % 5 == 0) WatchObs();
             bool hear = walls.Any(w => w.WantsSound) || settings != null && AnyScene("viz", "np");
             if (hear && sound == null) sound = new Sound(Bars, SoundChanged); if (sound != null) sound.Wanted = hear;
-            bool song = walls.Any(w => w.WantsMedia) || settings != null && AnyScene("np"); if ((song || Songs.Track) && media == null) media = new Media(SongChanged); if (media != null) { media.Wanted = song; media.Watching = Songs.Track; } if (Songs.Tick()) ShowSongs();
+            bool song = mini != null || walls.Any(w => w.WantsMedia) || settings != null && AnyScene("np"), slow = Songs.Track || discord != null; if ((song || slow) && media == null) media = new Media(SongChanged); if (media != null) { media.Wanted = song; media.Watching = slow; } if (Songs.Tick()) ShowSongs();
             if (focus.Tick()) ShowFocus();
             if (check != null) CheckStep(); else if (ticks % 3 == 0 && walls.Any(w => w.WantsOwn)) SampleOwn();
             if (!frozen && !streaming && !locked && !asleep && settings == null) Cycle();
@@ -552,6 +552,7 @@ namespace LunarWall
                     case "focus-reset": focus.Reset(); ShowFocus(); break;
                     case "app": Shortcuts.Open(id); break;
                     case "heart": Love(true); break;
+                    case "pin": Pin(!Pinned); break;
                     case "song": Songs.Do("open", id, false); break;
                 }
             }
@@ -559,9 +560,64 @@ namespace LunarWall
         }
         void All(object m) { foreach (var w in walls) w.Post(m); if (settings != null) settings.Audio(m); }
         void ShowFocus() { All(focus.State); }
-        void SongChanged(Dictionary<string, object> m) { try { ui.BeginInvoke(new Action(delegate { Songs.Now(m); nowPlaying = m; All(m); if (heartUntil > DateTime.Now) { heartUntil = DateTime.MinValue; Love(false); } })); } catch { } }
-        void ShowSongs() { All(Songs.State); if (nowPlaying != null) { nowPlaying["loved"] = Songs.IsLoved; if (Store.Get(nowPlaying, "title", "") != "") All(new { t = "loved", on = Songs.IsLoved }); } }
+        void SongChanged(Dictionary<string, object> m) { try { ui.BeginInvoke(new Action(delegate { Songs.Now(m); nowPlaying = m; All(m); if (mini != null) mini.Song(m, Songs.Name, Songs.By); Share(); if (heartUntil > DateTime.Now) { heartUntil = DateTime.MinValue; Love(false); } })); } catch { } }
+        void ShowSongs() { All(Songs.State); if (nowPlaying != null) { nowPlaying["loved"] = Songs.IsLoved; if (mini != null) mini.Loved(Songs.IsLoved); if (Store.Get(nowPlaying, "title", "") != "") All(new { t = "loved", on = Songs.IsLoved }); } }
         public void Song(string what, string id, bool on) { try { Songs.Do(what, id, on); if (what != "open") ShowSongs(); } catch (Exception e) { Log.Write(e); } }
+        // ---- pinned player and Discord ----
+        public static bool Pinned { get { return Store.Get(Store.Child(Store.Config, "mini"), "on", false); } }
+        void Pin(bool on) { Store.Child(Store.Config, "mini")["on"] = on; Changed(); Tick(); }
+        static bool Sharing { get { return Store.Get(Store.Child(Store.Config, "discord"), "on", false); } }
+        /// <summary>Brings the pinned player and the Discord link in line with the settings.</summary>
+        void Extras()
+        {
+            if (!Pinned) { if (mini != null) { mini.Dispose(); mini = null; } }
+            else
+            {
+                bool made = mini == null; if (made) mini = new Mini(MiniAct, p => { Store.Config["miniAt"] = new Dictionary<string, object> { { "x", p.X }, { "y", p.Y } }; Store.Save(); });
+                var m = Store.Child(Store.Config, "mini"); var look = Store.Child(Store.Config, "look"); Point? at = null; if (Store.Config.ContainsKey("miniAt")) { var q = Store.Child(Store.Config, "miniAt"); at = new Point(Store.Get(q, "x", 0), Store.Get(q, "y", 0)); }
+                mini.Set(Store.Get(m, "size", 100), Store.Get(m, "see", 35), Store.Get(look, "day", DateTime.Now.Hour >= 6 && DateTime.Now.Hour < 18), Store.Get(look, "season", "") == "autumn", at); if (made) AskNow();
+            }
+            bool soft = Store.Get(Store.Child(Store.Config, "moon"), "soft", false);
+            if (!Store.Get(Store.Child(Store.Config, "moon"), "on", false)) { if (moon != null) { moon.Dispose(); moon = null; } }
+            else
+            {
+                bool made = moon == null; if (made) moon = new Moon(MoonAct, p => { Store.Config["moonAt"] = new Dictionary<string, object> { { "x", p.X }, { "y", p.Y } }; Store.Save(); }, Lamps, Active);
+                var look = Store.Child(Store.Config, "look"); Point? at = null; if (Store.Config.ContainsKey("moonAt")) { var q = Store.Child(Store.Config, "moonAt"); at = new Point(Store.Get(q, "x", 0), Store.Get(q, "y", 0)); }
+                moon.Set(Store.Get(look, "day", DateTime.Now.Hour >= 6 && DateTime.Now.Hour < 18), Store.Get(look, "season", "") == "autumn", at); if (made || soft != moonSoft) moon.Rescan();
+            }
+            moonSoft = soft;
+            if (!Sharing) { if (discord != null) { discord.Dispose(); discord = null; } Linked("off"); return; }
+            bool first = discord == null; if (first) discord = new Discord(s => { try { ui.BeginInvoke(new Action(delegate { if (discord != null) Linked(s); })); } catch { } });
+            discord.Set(true, Discord.BuiltIn != "" ? Discord.BuiltIn : Store.Get(Store.Child(Store.Config, "discord"), "id", "").Trim()); if (first) AskNow();
+        }
+        bool moonSoft;
+        static List<Lamp> Lamps() { bool soft = Store.Get(Store.Child(Store.Config, "moon"), "soft", false); return Screen.AllScreens.OrderBy(Screens.Number).Select(s => new Lamp { Key = Wall.KeyOf(s), Device = s.DeviceName, Name = "Screen " + Screens.Number(s) + (s.Primary ? " (main)" : ""), Middle = new Point(s.Bounds.X + s.Bounds.Width / 2, s.Bounds.Y + s.Bounds.Height / 2), Soft = soft }).ToList(); }
+        IEnumerable<string> Active() { if (Pinned) yield return "pin"; if (frozen) yield return "freeze"; if (streaming) yield return "stream"; }
+        /// <summary>The switches in the moon button. They wait until the press is over, because some of them close or hide the moon.</summary>
+        void MoonAct(string what)
+        {
+            ui.BeginInvoke(new Action(delegate
+            {
+                try
+                {
+                    switch (what)
+                    {
+                        case "pin": Pin(!Pinned); break;
+                        case "freeze": Freeze(!frozen); break;
+                        case "stream": byObs = false; Stream(!streaming); break;
+                        case "next": Next(); break;
+                        case "snip": Process.Start("ms-screenclip:"); break;      // the same as Windows + Shift + S
+                        case "settings": OpenSettings(); break;
+                    }
+                }
+                catch (Exception e) { Log.Write(e); }
+            }));
+        }
+        void AskNow() { if (media == null) media = new Media(SongChanged); media.Once(); }
+        void MiniAct(string what, double v) { if (what == "close") ui.BeginInvoke(new Action(delegate { Pin(false); })); else Act(new Dictionary<string, object> { { "act", what }, { "v", v } }); }
+        void Linked(string s) { if (s == discordState) return; discordState = s; if (settings != null) settings.Audio(new { t = "discord", state = s }); }
+        void Share() { if (discord != null && nowPlaying != null) discord.Song(Songs.Name, Songs.By, Store.Get(nowPlaying, "pos", 0.0), Store.Get(nowPlaying, "end", 0.0), Store.Get(nowPlaying, "state", "") == "playing"); }
+
         /// <summary>Ctrl+Alt+F8: asks Windows what is playing right now, then keeps it.</summary>
         void Heart() { if (media == null) media = new Media(SongChanged); heartUntil = DateTime.Now.AddSeconds(8); media.Once(); }
         void Love(bool toggle)
@@ -569,7 +625,7 @@ namespace LunarWall
             var r = Songs.Love(toggle); if (r != "none") ShowSongs(); if (toggle || HideWidgets) return;
             tray.ShowBalloonTip(2500, r == "added" ? "Added to your songs" : r == "already" ? "Already in your songs" : "Nothing is playing", r == "none" ? "Play a song, then press Ctrl+Alt+F8 again." : Songs.Name, ToolTipIcon.None);
         }
-        public void Greet() { if (settings == null) return; settings.Audio(focus.State); settings.Audio(Songs.State); if (nowPlaying != null) settings.Audio(nowPlaying); LastCheck = null; }
+        public void Greet() { if (settings == null) return; settings.Audio(focus.State); settings.Audio(Songs.State); if (nowPlaying != null) settings.Audio(nowPlaying); settings.Audio(new { t = "discord", state = discordState }); LastCheck = null; }
         void Notify(string title, string text)
         {
             if (HideWidgets) return; if (Store.Get(Store.Child(Store.Config, "focus"), "sound", true)) System.Media.SystemSounds.Asterisk.Play(); tray.ShowBalloonTip(6000, title, text, ToolTipIcon.None);
@@ -688,7 +744,7 @@ namespace LunarWall
             Switched();
         }
         void Switched() { Store.Save(); foreach (var w in walls) w.Send(true); if (settings != null) settings.Init(); }
-        public void Push() { HideWidgets = streaming && StreamFlag("hide", true); SyncWalls(); foreach (var w in walls) w.Send(); if (focus != null) ShowFocus(); }
+        public void Push() { HideWidgets = streaming && StreamFlag("hide", true); SyncWalls(); foreach (var w in walls) w.Send(); if (focus != null) ShowFocus(); Extras(); }
         void Changed() { Store.Save(); Push(); if (settings != null) settings.Init(); }
         void Freeze(bool on) { frozen = on; Label(); Tick(); }
         void OpenSettings()
@@ -723,7 +779,7 @@ namespace LunarWall
             var m = tray.ContextMenuStrip.Items; while (m.Count > 0) m[0].Dispose();
             var now = Targets()[0]; string type = Store.Get(now, "type", "scene"), id = Store.Get(now, "scene", "pier");
             var w = now.ContainsKey("weather") ? Store.Child(now, "weather") : Weather("mist:20");
-            m.Add(Item("Stream mode (Ctrl+Alt+F10)", streaming, delegate { byObs = false; Stream(!streaming); })); m.Add(Item("Freeze (Ctrl+Alt+F9)", frozen, delegate { Freeze(!frozen); })); m.Add(new ToolStripSeparator());
+            m.Add(Item("Stream mode (Ctrl+Alt+F10)", streaming, delegate { byObs = false; Stream(!streaming); })); m.Add(Item("Freeze (Ctrl+Alt+F9)", frozen, delegate { Freeze(!frozen); })); m.Add(Item("Pin the music player (Ctrl+Alt+F7)", Pinned, delegate { Pin(!Pinned); })); bool mo = Store.Get(Store.Child(Store.Config, "moon"), "on", false); m.Add(Item("Moon button", mo, delegate { Store.Child(Store.Config, "moon")["on"] = !mo; Changed(); Tick(); })); if (Sharing) m.Add(Item("Show my music on Discord", true, delegate { Store.Child(Store.Config, "discord")["on"] = false; Changed(); })); m.Add(new ToolStripSeparator());
             if (!Store.Flag("sameAll", true) && Screen.AllScreens.Length > 1)
             {
                 var on = Screen.AllScreens.FirstOrDefault(s => Wall.KeyOf(s) == trayKey) ?? Screen.PrimaryScreen; var pick = new ToolStripMenuItem(trayKey == "*" ? "Changing: every screen" : "Changing: screen " + Screens.Number(on)); m.Add(pick);
@@ -742,7 +798,7 @@ namespace LunarWall
             foreach (var k in Kinds) { var q = k[0]; bool on = Store.Get(w, q, 0.0) > 0; we.DropDownItems.Add(Item(k[1], on, delegate { Each(d => { if (!d.ContainsKey("weather")) d["weather"] = Weather("mist:20"); var x = Store.Child(d, "weather"); x[q] = on ? 0 : 55; if (q == "storm" && !on && Store.Get(x, "rain", 0.0) == 0) x["rain"] = 55; }); })); }
             bool gl = now.ContainsKey("glass") && Store.Get(Store.Child(now, "glass"), "on", false); m.Add(Item("Foggy window", gl, delegate { Each(d => Store.Child(d, "glass")["on"] = !gl); }));
             var wi = new ToolStripMenuItem("Widgets"); m.Add(wi);
-            foreach (var k in new[] { new[] { "clock", "Clock" }, new[] { "calendar", "Calendar" }, new[] { "stats", "PC monitor" }, new[] { "viz", "Music visualizer" }, new[] { "np", "Now playing" }, new[] { "songs", "My songs" }, new[] { "todo", "To-do list" }, new[] { "focus", "Focus timer" }, new[] { "apps", "Shortcuts" } }) { var q = k[0]; bool on = now.ContainsKey(q) ? Store.Get(Store.Child(now, q), "on", q == "clock" || q == "calendar") : q == "clock" || q == "calendar"; wi.DropDownItems.Add(Item(k[1], on, delegate { Each(d => Store.Child(d, q)["on"] = !on); })); }
+            foreach (var k in new[] { new[] { "clock", "Clock" }, new[] { "calendar", "Calendar" }, new[] { "stats", "PC monitor" }, new[] { "viz", "Music visualizer" }, new[] { "np", "Now playing" }, new[] { "songs", "My songs" }, new[] { "todo", "To-do list" }, new[] { "focus", "Focus timer" }, new[] { "apps", "Shortcuts" } }) { var q = k[0]; bool on = now.ContainsKey(q) ? Store.Get(Store.Child(now, q), "on", q == "clock" || q == "calendar") : q == "clock" || q == "calendar"; if (q == "np" && Pinned) on = false; wi.DropDownItems.Add(Item(k[1], on, delegate { if (q == "np") Store.Child(Store.Config, "mini")["on"] = false; Each(d => Store.Child(d, q)["on"] = !on); })); }
             var fps = new ToolStripMenuItem("Frame rate"); m.Add(fps); int cur = Store.Get(Store.Global, "fps", 30);
             foreach (var f in new[] { 15, 24, 30, 60 }) { var q = f; fps.DropDownItems.Add(Item(q + " fps", cur == q, delegate { Store.Global["fps"] = q; Changed(); })); }
             m.Add(new ToolStripSeparator()); m.Add(Item("Settings...", false, OpenSettings)); bool st = Startup.On; m.Add(Item("Start with Windows", st, delegate { Startup.On = !st; if (settings != null) settings.Init(); }));
@@ -763,16 +819,15 @@ namespace LunarWall
         }
         static Icon MakeIcon()
         {
-            using (var b = new Bitmap(32, 32)) using (var g = Graphics.FromImage(b)) using (var p = new GraphicsPath()) using (var ice = new SolidBrush(Color.FromArgb(190, 218, 250)))
+            using (var b = new Bitmap(32, 32)) using (var g = Graphics.FromImage(b))
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Color.Transparent); p.AddEllipse(2, 2, 28, 28);
-                using (var moon = new Region(p)) using (var bite = new GraphicsPath()) { bite.AddEllipse(11, -1, 24, 24); moon.Exclude(bite); g.FillRegion(ice, moon); }
+                g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Color.Transparent); MoonCard.Moon(g, new RectangleF(2, 2, 27.5f, 27.5f), MiniCard.C("#231f4a"), 2.4f);
                 return Icon.FromHandle(b.GetHicon());
             }
         }
         protected override void ExitThreadCore()
         {
-            second.Stop(); mouse.Stop(); tray.Visible = false; waiter.Unregister(null); if (sound != null) sound.Dispose(); if (media != null) media.Dispose(); hotkey.Dispose();
+            second.Stop(); mouse.Stop(); tray.Visible = false; waiter.Unregister(null); if (sound != null) sound.Dispose(); if (media != null) media.Dispose(); if (mini != null) mini.Dispose(); if (moon != null) moon.Dispose(); if (discord != null) discord.Dispose(); hotkey.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplay; SystemEvents.SessionSwitch -= OnSession; SystemEvents.PowerModeChanged -= OnPower;
             if (settings != null) settings.Close(); foreach (var w in walls) try { w.Dispose(); } catch { }
             Native.SystemParametersInfo(20, 0, null, 1);   // ask Windows to redraw your normal wallpaper
@@ -780,13 +835,13 @@ namespace LunarWall
         }
     }
 
-    /// <summary>Ctrl+Alt+F8, F9 and F10, plus the "taskbar was recreated" message that means Explorer restarted.</summary>
+    /// <summary>Ctrl+Alt+F6 to F10, plus the "taskbar was recreated" message that means Explorer restarted.</summary>
     class Hotkey : NativeWindow, IDisposable
     {
-        readonly Action press, stream, explorer, heart; readonly int taskbar = Native.RegisterWindowMessage("TaskbarCreated");
-        public Hotkey(Action p, Action s, Action e, Action h) { press = p; stream = s; explorer = e; heart = h; CreateHandle(new CreateParams { ExStyle = 0x80 }); if (!Native.RegisterHotKey(Handle, 1, 0x4003, (int)Keys.F9)) Log.Write("Ctrl+Alt+F9 is used by another app"); if (!Native.RegisterHotKey(Handle, 2, 0x4003, (int)Keys.F10)) Log.Write("Ctrl+Alt+F10 is used by another app"); if (!Native.RegisterHotKey(Handle, 3, 0x4003, (int)Keys.F8)) Log.Write("Ctrl+Alt+F8 is used by another app"); }
-        protected override void WndProc(ref Message m) { if (m.Msg == 0x312) { int id = m.WParam.ToInt32(); if (id == 3) heart(); else if (id == 2) stream(); else press(); } else if (m.Msg == taskbar) explorer(); base.WndProc(ref m); }
-        public void Dispose() { Native.UnregisterHotKey(Handle, 1); Native.UnregisterHotKey(Handle, 2); Native.UnregisterHotKey(Handle, 3); DestroyHandle(); }
+        readonly Action press, stream, explorer, heart, pin, moon; readonly int taskbar = Native.RegisterWindowMessage("TaskbarCreated");
+        public Hotkey(Action p, Action s, Action e, Action h, Action n, Action o) { pin = n; moon = o; press = p; stream = s; explorer = e; heart = h; CreateHandle(new CreateParams { ExStyle = 0x80 }); if (!Native.RegisterHotKey(Handle, 1, 0x4003, (int)Keys.F9)) Log.Write("Ctrl+Alt+F9 is used by another app"); if (!Native.RegisterHotKey(Handle, 2, 0x4003, (int)Keys.F10)) Log.Write("Ctrl+Alt+F10 is used by another app"); if (!Native.RegisterHotKey(Handle, 3, 0x4003, (int)Keys.F8)) Log.Write("Ctrl+Alt+F8 is used by another app"); if (!Native.RegisterHotKey(Handle, 4, 0x4003, (int)Keys.F7)) Log.Write("Ctrl+Alt+F7 is used by another app"); if (!Native.RegisterHotKey(Handle, 5, 0x4003, (int)Keys.F6)) Log.Write("Ctrl+Alt+F6 is used by another app"); }
+        protected override void WndProc(ref Message m) { if (m.Msg == 0x312) { int id = m.WParam.ToInt32(); if (id == 5) moon(); else if (id == 4) pin(); else if (id == 3) heart(); else if (id == 2) stream(); else press(); } else if (m.Msg == taskbar) explorer(); base.WndProc(ref m); }
+        public void Dispose() { Native.UnregisterHotKey(Handle, 1); Native.UnregisterHotKey(Handle, 2); Native.UnregisterHotKey(Handle, 3); Native.UnregisterHotKey(Handle, 4); Native.UnregisterHotKey(Handle, 5); DestroyHandle(); }
     }
 
     /// <summary>Works out which screens are covered by a maximized window or a full-screen game.</summary>
@@ -813,6 +868,19 @@ namespace LunarWall
                 return true;
             }, IntPtr.Zero);
             return r;
+        }
+        /// <summary>Is a full-screen game or video what you see on this screen? A game behind your browser doesn't count.</summary>
+        public static bool GameOn(Rectangle s)
+        {
+            bool game = false; var name = new StringBuilder(64); var front = Native.GetForegroundWindow(); uint me = (uint)Process.GetCurrentProcess().Id;
+            Native.EnumWindows(delegate(IntPtr h, IntPtr p)     // from the top window down
+            {
+                if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return true; long ex = Native.GetWindowLongPtr(h, -20).ToInt64(); if (h != front && (ex & (0x20 | 0x80 | 0x08000000)) != 0) return true;
+                int cloaked; if (Native.DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true; Native.RECT q; if (!Native.GetWindowRect(h, out q)) return true; uint pid; Native.GetWindowThreadProcessId(h, out pid); if (pid == me) return true;
+                bool max = Native.IsZoomed(h), full = q.L <= s.Left && q.T <= s.Top && q.R >= s.Right && q.B >= s.Bottom; if (!full && !(max && s.Contains((q.L + q.R) / 2, (q.T + q.B) / 2))) return true;
+                name.Clear(); Native.GetClassName(h, name, 64); var c = name.ToString(); if (c == "Shell_TrayWnd" || c == "XamlExplorerHostIslandWindow" || c == "Windows.UI.Core.CoreWindow") return true; game = full && !max && c != "Progman" && c != "WorkerW"; return false;
+            }, IntPtr.Zero);
+            return game;
         }
     }
 

@@ -21,6 +21,7 @@ It is two parts. A small Windows program (`src/`) finds the layer between your w
 | The page misusing the Windows part | It accepts a short fixed list of messages, only from the app's own pages. It can only open the fixed links and documents on the About page, and a YouTube search for a song already in your lists, which it names by number |
 | A page opening programs | Shortcuts can only open files you picked yourself in Windows' file window. Pages can ask for a shortcut by its number, but can't supply or change its location |
 | Song titles or tasks containing code | They are always shown as plain text |
+| The Discord link | Off until you turn it on. It uses only the local channel of the Discord app on this PC, never an internet address, and sends only the title, artist and timing. It holds no Discord login or token |
 | Crash reports | WebView2 is told not to send crash reports for this app to Microsoft |
 
 ## What it can't protect against
