@@ -27,10 +27,10 @@ namespace LunarWall
         public static bool Valid(string s) { return s != null && s.Length >= 17 && s.Length <= 20 && s.All(c => c >= '0' && c <= '9'); }
 
         public void Set(bool use, string app) { lock (key) { on = use; id = app ?? ""; } wake.Set(); }
-        /// <summary>Nothing is shown while paused. Anything over 15 minutes is probably a video or a movie, so it stays private.</summary>
+        /// <summary>Nothing is shown while paused. Anything over 15 minutes is probably a video or a movie, and something without a length is probably a livestream, so those stay private.</summary>
         public void Song(string title, string artist, double pos, double end, bool playing)
         {
-            Track t = null; if (playing && title.Trim() != "" && end <= 900) { long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds, from = now - (long)(pos * 1000); t = new Track { Title = Fit(title), Artist = artist.Trim() == "" ? "" : Fit(artist), Start = from, End = end > 0 ? from + (long)(end * 1000) : 0 }; }
+            Track t = null; if (playing && title.Trim() != "" && end > 0 && end <= 900) { long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds, from = now - (long)(pos * 1000); t = new Track { Title = Fit(title), Artist = artist.Trim() == "" ? "" : Fit(artist), Start = from, End = from + (long)(end * 1000) }; }
             lock (key) { if (t == null ? want == null : want != null && want.Title == t.Title && want.Artist == t.Artist) { want = t; } else { want = t; since = DateTime.UtcNow; } } wake.Set();
         }
         /// <summary>Discord wants 2 to 128 letters.</summary>

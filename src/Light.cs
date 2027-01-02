@@ -85,18 +85,42 @@ namespace LunarWall
         public static ushort[] Plain() { var r = new ushort[768]; for (int i = 0; i < 768; i++) r[i] = (ushort)(i % 256 * 257); return r; }
         void Dim(Lamp l, int v)
         {
-            var dc = CreateDC(l.Device, null, null, IntPtr.Zero); if (dc == IntPtr.Zero) throw new InvalidOperationException("no access to " + l.Name);
+            lock (normal)
+            {
+            if (over) return; var dc = CreateDC(l.Device, null, null, IntPtr.Zero); if (dc == IntPtr.Zero) throw new InvalidOperationException("no access to " + l.Name);
             try
             {
-                ushort[] from; lock (normal) if (!normal.TryGetValue(l.Device, out from)) { from = new ushort[768]; if (!GetDeviceGammaRamp(dc, from) || from[255] < 60000) from = Plain(); normal[l.Device] = from; }   // a dark one is left over from a crash
+                ushort[] from; if (!normal.TryGetValue(l.Device, out from)) { from = new ushort[768]; if (!GetDeviceGammaRamp(dc, from) || from[255] < 60000) from = Plain(); normal[l.Device] = from; }   // a dark one is left over from a crash
+                if (v < 100) Remember();
                 if (!SetDeviceGammaRamp(dc, Darker(from, v))) throw new InvalidOperationException("Windows refused to dim " + l.Name);
             }
             finally { DeleteDC(dc); }
+            }
         }
+        // If Lunar Wall is closed by force while a screen is dimmed, this note lets the next start put the screen back.
+        static string Note { get { return System.IO.Path.Combine(Store.Dir, "dimmed.json"); } }
+        string noted = "";
+        void Remember()
+        {
+            var text = Store.Json(normal.ToDictionary(p => p.Key, p => (object)string.Join(",", p.Value))); if (text == noted) return;
+            try { System.IO.File.WriteAllText(Note, text); noted = text; } catch (Exception e) { Log.Write("Brightness: " + e.Message); }
+        }
+        internal static Dictionary<string, ushort[]> Parse(string text)
+        {
+            var r = new Dictionary<string, ushort[]>(); var d = Store.Parse(text); if (d == null) return r;
+            foreach (var p in d) { var v = (p.Value as string ?? "").Split(','); var n = new ushort[768]; if (v.Length == 768 && v.Select((x, i) => ushort.TryParse(x, out n[i])).ToArray().All(ok => ok) && n[255] >= 60000) r[p.Key] = n; }
+            return r;
+        }
+        /// <summary>Called once when the app starts.</summary>
+        public static void Recover()
+        {
+            try { if (!System.IO.File.Exists(Note)) return; var was = Parse(System.IO.File.ReadAllText(Note)); System.IO.File.Delete(Note); foreach (var p in was) Put(p.Key, p.Value); } catch (Exception e) { Log.Write("Brightness: " + e.Message); }
+        }
+        static void Put(string device, ushort[] ramp) { var dc = CreateDC(device, null, null, IntPtr.Zero); if (dc == IntPtr.Zero) return; SetDeviceGammaRamp(dc, ramp); DeleteDC(dc); }
         /// <summary>Puts softly dimmed screens back to normal.</summary>
         public void Dispose()
         {
-            over = true; wake.Set(); lock (normal) foreach (var p in normal) { var dc = CreateDC(p.Key, null, null, IntPtr.Zero); if (dc == IntPtr.Zero) continue; SetDeviceGammaRamp(dc, p.Value); DeleteDC(dc); }
+            over = true; wake.Set(); lock (normal) { foreach (var p in normal) Put(p.Key, p.Value); if (noted != "") try { System.IO.File.Delete(Note); } catch { } }
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DISPLAY_DEVICE { public int cb; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString; public int StateFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey; }

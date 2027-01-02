@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lunar Wall")]
 [assembly: AssemblyProduct("Lunar Wall")]
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.10.1.0")]
 
 namespace LunarWall
 {
@@ -56,6 +56,7 @@ namespace LunarWall
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log.Write(e.Exception); };
                 AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e) { Log.Write(e.ExceptionObject); };
                 TaskScheduler.UnobservedTaskException += delegate(object s, UnobservedTaskExceptionEventArgs e) { Log.Write(e.Exception); e.SetObserved(); };
+                Light.Recover();
                 Application.Run(new App(openSettings, args.Contains("--startup")));
                 GC.KeepAlive(mutex);
             }
@@ -497,7 +498,7 @@ namespace LunarWall
             if (ticks % 5 == 0) WatchObs();
             bool hear = walls.Any(w => w.WantsSound) || settings != null && AnyScene("viz", "np");
             if (hear && sound == null) sound = new Sound(Bars, SoundChanged); if (sound != null) sound.Wanted = hear;
-            bool song = mini != null || walls.Any(w => w.WantsMedia) || settings != null && AnyScene("np"), slow = Songs.Track || discord != null; if ((song || slow) && media == null) media = new Media(SongChanged); if (media != null) { media.Wanted = song; media.Watching = slow; } if (Songs.Tick()) ShowSongs();
+            bool song = mini != null || walls.Any(w => w.WantsMedia) || settings != null && AnyScene("np"), slow = Songs.Track || discord != null; if ((song || slow) && media == null) media = new Media(SongChanged) { SongsOnly = SongsOnly }; if (media != null) { media.Wanted = song; media.Watching = slow; media.SongsOnly = SongsOnly; } if (Songs.Tick()) ShowSongs();
             if (focus.Tick()) ShowFocus();
             if (check != null) CheckStep(); else if (ticks % 3 == 0 && walls.Any(w => w.WantsOwn)) SampleOwn();
             if (!frozen && !streaming && !locked && !asleep && settings == null) Cycle();
@@ -613,13 +614,14 @@ namespace LunarWall
                 catch (Exception e) { Log.Write(e); }
             }));
         }
-        void AskNow() { if (media == null) media = new Media(SongChanged); media.Once(); }
+        static bool SongsOnly { get { return Store.Get(Store.Child(Store.Config, "mini"), "songs", true); } }
+        void AskNow() { if (media == null) media = new Media(SongChanged) { SongsOnly = SongsOnly }; media.Once(); }
         void MiniAct(string what, double v) { if (what == "close") ui.BeginInvoke(new Action(delegate { Pin(false); })); else Act(new Dictionary<string, object> { { "act", what }, { "v", v } }); }
         void Linked(string s) { if (s == discordState) return; discordState = s; if (settings != null) settings.Audio(new { t = "discord", state = s }); }
-        void Share() { if (discord != null && nowPlaying != null) discord.Song(Songs.Name, Songs.By, Store.Get(nowPlaying, "pos", 0.0), Store.Get(nowPlaying, "end", 0.0), Store.Get(nowPlaying, "state", "") == "playing"); }
+        void Share() { if (discord != null && nowPlaying != null) discord.Song(Songs.Name, Songs.By, Store.Get(nowPlaying, "pos", 0.0), Store.Get(nowPlaying, "end", 0.0), Store.Get(nowPlaying, "state", "") == "playing" && Store.Get(nowPlaying, "song", false)); }
 
         /// <summary>Ctrl+Alt+F8: asks Windows what is playing right now, then keeps it.</summary>
-        void Heart() { if (media == null) media = new Media(SongChanged); heartUntil = DateTime.Now.AddSeconds(8); media.Once(); }
+        void Heart() { if (media == null) media = new Media(SongChanged) { SongsOnly = SongsOnly }; heartUntil = DateTime.Now.AddSeconds(8); media.Once(); }
         void Love(bool toggle)
         {
             var r = Songs.Love(toggle); if (r != "none") ShowSongs(); if (toggle || HideWidgets) return;
@@ -869,7 +871,7 @@ namespace LunarWall
             }, IntPtr.Zero);
             return r;
         }
-        /// <summary>Is a full-screen game or video what you see on this screen? A game behind your browser doesn't count.</summary>
+        /// <summary>Can you see a game or a full-screen video on this screen? A game in a window counts too. One hidden behind your browser doesn't.</summary>
         public static bool GameOn(Rectangle s)
         {
             bool game = false; var name = new StringBuilder(64); var front = Native.GetForegroundWindow(); uint me = (uint)Process.GetCurrentProcess().Id;
@@ -877,10 +879,42 @@ namespace LunarWall
             {
                 if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return true; long ex = Native.GetWindowLongPtr(h, -20).ToInt64(); if (h != front && (ex & (0x20 | 0x80 | 0x08000000)) != 0) return true;
                 int cloaked; if (Native.DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true; Native.RECT q; if (!Native.GetWindowRect(h, out q)) return true; uint pid; Native.GetWindowThreadProcessId(h, out pid); if (pid == me) return true;
+                if (q.L < s.Right && q.R > s.Left && q.T < s.Bottom && q.B > s.Top && q.R - q.L > 200 && q.B - q.T > 150 && Games.Is(h, pid)) { game = true; return false; }
                 bool max = Native.IsZoomed(h), full = q.L <= s.Left && q.T <= s.Top && q.R >= s.Right && q.B >= s.Bottom; if (!full && !(max && s.Contains((q.L + q.R) / 2, (q.T + q.B) / 2))) return true;
                 name.Clear(); Native.GetClassName(h, name, 64); var c = name.ToString(); if (c == "Shell_TrayWnd" || c == "XamlExplorerHostIslandWindow" || c == "Windows.UI.Core.CoreWindow") return true; game = full && !max && c != "Progman" && c != "WorkerW"; return false;
             }, IntPtr.Zero);
             return game;
+        }
+    }
+
+    /// <summary>Tells games from other windows without ever opening or touching the game. It uses the kind of window,
+    /// and Windows' own list of games (the one behind Game Mode and the Xbox Game Bar).</summary>
+    static class Games
+    {
+        static readonly string[] Kinds = { "UnityWndClass", "GLFW30", "SDL_app", "LWJGL", "Valve001", "RiotWindowClass", "Respawn001", "grcWindow", "sgaWindow", "POEWindowClass", "GxWindowClass", "TankWindowClass", "WINDOWSCLIENT", "YYGameMakerYY", "CryENGINE" };
+        static readonly string[] Never = { "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "explorer", "discord", "spotify", "obs64", "code", "lunarwall", "applicationframehost", "steam", "steamwebhelper", "epicgameslauncher", "unrealeditor" };
+        class Known { public uint Pid; public string Kind, Exe; }
+        static readonly Dictionary<IntPtr, Known> seen = new Dictionary<IntPtr, Known>(); static HashSet<string> listed = new HashSet<string>(); static DateTime read;
+        public static bool KindIs(string kind) { return kind.Contains("UnrealWindow") || Kinds.Contains(kind); }
+        /// <summary>"D:\Games\Fun\Fun.exe" becomes "fun". Browsers and everyday apps never count, even if Windows listed one by mistake.</summary>
+        public static string Short(string path) { var n = path.Substring(path.LastIndexOfAny(new[] { '\\', '/' }) + 1).ToLowerInvariant(); if (n.EndsWith(".exe")) n = n.Substring(0, n.Length - 4); return Never.Contains(n) ? "" : n; }
+        public static bool Is(IntPtr h, uint pid)
+        {
+            Known k; if (!seen.TryGetValue(h, out k) || k.Pid != pid)
+            {
+                if (seen.Count > 300) seen.Clear(); var name = new StringBuilder(64); Native.GetClassName(h, name, 64); string exe = ""; try { using (var p = Process.GetProcessById((int)pid)) exe = p.ProcessName; } catch { }
+                seen[h] = k = new Known { Pid = pid, Kind = name.ToString(), Exe = exe };
+            }
+            return Game(k.Kind, k.Exe);
+        }
+        /// <summary>The Steam and Epic windows are built like games, so names that never count are checked first.</summary>
+        internal static bool Game(string kind, string exe) { var n = Short(exe); return (n != "" || exe == "") && (KindIs(kind) || n != "" && Listed().Contains(n)); }
+        static HashSet<string> Listed()
+        {
+            if ((DateTime.UtcNow - read).TotalSeconds < 20) return listed; read = DateTime.UtcNow; var r = new HashSet<string>();
+            try { using (var all = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children")) if (all != null) foreach (var n in all.GetSubKeyNames()) using (var g = all.OpenSubKey(n)) { var path = g == null ? null : g.GetValue("MatchedExeFullPath") as string; if (!string.IsNullOrEmpty(path)) { var s = Short(path); if (s != "") r.Add(s); } } }
+            catch (Exception e) { Log.Write("Games: " + e.Message); }
+            return listed = r;
         }
     }
 
